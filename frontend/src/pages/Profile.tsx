@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
 import { colors, fonts } from '../styles/tokens.stylex';
+import { ContentState } from '../components/states/ContentState';
 
 const styles = stylex.create({
   container: { padding: 24 },
@@ -97,15 +98,33 @@ export function Profile() {
   }, [username]);
 
   if (loading) {
-    return <div {...stylex.props(styles.container)}><div {...stylex.props(styles.loading)}>Loading profile...</div></div>;
+    return (
+      <ContentState
+        state="loading"
+        contentName="profile"
+        loadingText="Loading profile..."
+      />
+    );
   }
 
   if (error) {
-    return <div {...stylex.props(styles.container)}><div {...stylex.props(styles.error)}>{error}</div></div>;
+    return (
+      <ContentState
+        state="error"
+        contentName="profile"
+        errorText={error}
+      />
+    );
   }
 
   if (!profile) {
-    return null;
+    return (
+      <ContentState
+        state="empty"
+        contentName="profile"
+        emptyText="Profile not found"
+      />
+    );
   }
 
   return (

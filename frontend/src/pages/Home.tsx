@@ -1,73 +1,27 @@
 import * as stylex from '@stylexjs/stylex';
-import { Search } from 'lucide-react';
 import { fonts, colors, spacing } from '../styles/tokens.stylex';
 import { useGames } from '../features/games/api/games';
 import { ItemCard } from '../components/ItemCard';
+import { ContentState } from '../components/states/ContentState';
+import { useState } from 'react';
 
 const styles = stylex.create({
-  container: { maxWidth: '100%',alignContent: 'center', margin: 'auto', padding: 15 },
-  hero: {
-    textAlign: 'center',
-    padding: '40px 0',
-    marginBottom: 40,
-  },
-  title: {
-    fontFamily: fonts.heading,
-    fontSize: 48,
-    marginBottom: 16,
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 18,
-    color: colors.textSecondary,
-    marginBottom: 24,
-  },
-  searchForm: {
-    display: 'flex',
-    maxWidth: 600,
+  container: {
+    maxWidth: '100%',
+    alignContent: 'center',
     margin: 'auto',
-  },
-  searchInput: {
-    flex: 1,
-    padding: '12px 16px',
-    border: `1px solid ${colors.border}`,
-    borderRadius: 0,
-    fontSize: 16,
-    boxSizing: 'border-box',
-  },
-  searchButton: {
-    padding: '12px 24px',
-    border: `1px solid ${colors.primary}`,
-    borderRadius: 0,
-    backgroundColor: colors.primary,
-    color: '#fff',
-    cursor: 'pointer',
-    fontSize: 16,
-    display: 'flex',
-    alignItems: 'center',
-    gap: 8,
-  },
-  section: {
-    marginBottom: 40,
-  },
-  sectionTitle: {
-    fontFamily: fonts.heading,
-    fontSize: 24,
-    marginBottom: 16,
-    color: colors.text,
+    padding: 15,
   },
   gamesGrid: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: spacing.lg,
-  },
-  loading: {
-    color: colors.textSecondary,
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
+    gap: 16,
   },
 });
 
 export function Home() {
   const { data: games, isLoading: gamesLoading, error: gamesError } = useGames();
+  console.log('Home: games data:', games, 'loading:', gamesLoading, 'error:', gamesError);
   const [searchQuery, setSearchQuery] = useState('');
 
   const handleSearch = (e: React.FormEvent) => {
@@ -77,27 +31,33 @@ export function Home() {
     }
   };
 
+  if (gamesLoading || gamesError || games?.length === 0) {
+    return (
+      <div {...stylex.props(styles.container)}>
+        <ContentState
+          state={gamesLoading ? 'loading' : gamesError ? 'error' : 'empty'}
+          contentName="games"
+          loadingText="Loading games..."
+          errorText={gamesError?.message}
+        />
+      </div>
+    );
+  }
+
   return (
     <div {...stylex.props(styles.container)}>
-      {gamesLoading ? (
-        <div {...stylex.props(styles.loading)}>Loading games...</div>
-      ) : gamesError ? (
-        <div {...stylex.props(styles.loading)}>Error loading games</div>
-      ) : (
-        <div {...stylex.props(styles.gamesGrid)}>
-          {games?.map((game) => (
-            <ItemCard
-              key={game.id}
-              to={`/${game.short}`}
-              image={game.thumbnail}
-              title={game.name}
-              version={game.version}
-            />
-          ))}
-        </div>
-      )}
+      <div {...stylex.props(styles.gamesGrid)}>
+        {games?.map((game) => (
+          <ItemCard
+            key={game.id}
+            to={`/${game.short}`}
+            image={game.thumbnail ? '/static/' + game.thumbnail : undefined}
+            title={game.name}
+            version={game.version}
+          />
+        ))}
+      </div>
     </div>
   );
 }
 
-import { useState } from 'react';

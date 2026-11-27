@@ -1,7 +1,9 @@
+import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router';
-import { blogPostIdSchema } from '../lib/validate';
+import { format } from 'date-fns';
 import * as stylex from '@stylexjs/stylex';
 import { colors, fonts } from '../styles/tokens.stylex';
+import { ContentState } from '../components/states/ContentState';
 
 const styles = stylex.create({
   container: {
@@ -38,34 +40,77 @@ const styles = stylex.create({
   },
 });
 
-const posts = {
-  'announcing-spacedock-20': {
-    title: 'Announcing SpaceDock 2.0',
-    author: 'Admin',
-    date: 'November 16, 2026',
-    content: 'We are excited to announce the release of SpaceDock 2.0! This major update brings a completely redesigned interface, improved mod management, and better search functionality. Thank you to all our users who contributed to the development of this version.',
-    tags: ['announcement', 'update'],
-  },
-};
+interface BlogPost {
+  title: string;
+  author: string;
+  date: string;
+  content: string;
+  tags: string[];
+}
 
 export function BlogPost() {
-  const params = useParams();
-  const validated = blogPostIdSchema.safeParse(params);
-  if (!validated.success) {
-    return <div {...stylex.props(styles.container)}>Invalid post</div>;
+  const { id } = useParams();
+  const [post, setPost] = useState<BlogPost | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchPost = async () => {
+      try {
+        setLoading(true);
+        const response = await fetch(`/api/blog/${id}`);
+        if (!response.ok) {
+          throw new Error(`Failed to fetch post: ${response.status}`);
+        }
+        const data = await response.json();
+        setPost({
+          title: data.title,
+          author: data.author,
+          date: data.date,
+          content: data.content,
+          tags: data.tags || [],
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to load post');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (id) {
+      fetchPost();
+    }
+  }, [id]);
+
+  if (loading) {
+    return (
+      <ContentState
+        state="loading"
+        contentName="blog post"
+        loadingText="Loading blog post..."
+      />
+    );
   }
-  const { post } = validated.data;
-  const p = posts[post as string] || posts['announcing-spacedock-20'];
+
+  if (error || !post) {
+    return (
+      <ContentState
+        state="error"
+        contentName="blog post"
+        errorText={error || 'Blog post not found'}
+      />
+    );
+  }
 
   return (
     <div {...stylex.props(styles.container)}>
-      <h1 {...stylex.props(styles.heading)}>{p.title}</h1>
+      <h1 {...stylex.props(styles.heading)}>{post.title}</h1>
       <div {...stylex.props(styles.meta)}>
-        <span>By {p.author}</span>
-        <span>{p.date}</span>
+        <span>By {post.author}</span>
+        <span>{format(new Date(post.date), 'MMMM d, yyyy')}</span>
       </div>
-      <div {...stylex.props(styles.content)}>{p.content}</div>
-      <div {...stylex.props(styles.tags)}>Tags: {p.tags.join(', ')}</div>
+      <div {...stylex.props(styles.content)}>{post.content}</div>
+      <div {...stylex.props(styles.tags)}>Tags: {post.tags.join(', ')}</div>
       <Link to="/blog" {...stylex.props(styles.link)}>
         Back to blog
       </Link>

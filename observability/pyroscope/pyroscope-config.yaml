@@ -1,7 +1,7 @@
 
 # ==========================================
 # SPACEDOCK - PYROSCOPE CONFIGURATION
-# Grafana Pyroscope 2.2.0
+# Grafana Pyroscope 2.4.4
 # ==========================================
 
 target: all

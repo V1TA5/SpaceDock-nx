@@ -1,6 +1,8 @@
 import { useParams, Link } from 'react-router';
+import { useState, useEffect } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import { colors, fonts } from '../styles/tokens.stylex';
+import { ContentState } from '../components/states/ContentState';
 
 const styles = stylex.create({
   container: { padding: 24 },
@@ -23,34 +25,34 @@ const styles = stylex.create({
     marginBottom: 24,
   },
   button: {
-    padding: '8px 16px',
-    border: `1px solid ${colors.primary}`,
-    borderRadius: 0,
+    padding: '10px 20px',
     backgroundColor: colors.primary,
-    color: '#fff',
+    color: 'rgba(255, 255, 255, 1)',
+    border: 'none',
+    borderRadius: 6,
     cursor: 'pointer',
-    fontSize: 14,
+    fontSize: 16,
   },
   buttonOutline: {
-    padding: '8px 16px',
-    border: `1px solid ${colors.primary}`,
-    borderRadius: 0,
-    backgroundColor: '#fff',
+    padding: '10px 20px',
+    backgroundColor: 'transparent',
     color: colors.primary,
+    border: `1px solid ${colors.primary}`,
+    borderRadius: 6,
     cursor: 'pointer',
-    fontSize: 14,
+    fontSize: 16,
   },
   section: { marginBottom: 24 },
   sectionTitle: {
     fontFamily: fonts.heading,
     fontSize: 18,
-    marginBottom: 12,
+    marginBottom: 8,
     color: colors.text,
   },
   text: {
-    fontSize: 14,
-    lineHeight: 1.6,
+    fontSize: 16,
     color: colors.text,
+    lineHeight: 1.6,
   },
   link: {
     color: colors.primary,
@@ -58,21 +60,67 @@ const styles = stylex.create({
   },
 });
 
-const mods = {
-  1: {
-    name: 'Advanced Propulsion',
-    game: 'Kerbal Space Program',
-    author: 'RocketMan',
-    downloads: 15420,
-    version: '1.0.0',
-    description: 'Advanced propulsion systems for your space ships.',
-    changelog: 'v1.0.0 - Initial release',
-  },
-};
+interface ModData {
+  name: string;
+  author: string;
+  game: string;
+  description: string;
+  changelog: string;
+}
 
 export function ModDetail() {
-  const { id } = useParams();
-  const mod = mods[Number(id)] || mods[1];
+  const { gameshort, mod_id } = useParams();
+  const [mod, setMod] = useState<ModData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchMod = async () => {
+      try {
+        setLoading(true);
+        const response = await fetch(`/api/mod/${mod_id}`);
+        if (!response.ok) {
+          throw new Error(`Failed to fetch mod: ${response.status}`);
+        }
+        const data = await response.json();
+        setMod({
+          name: data.name,
+          author: data.author,
+          game: data.game,
+          description: data.description || 'No description available.',
+          changelog: data.changelog || 'No changelog available.',
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to load mod');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (mod_id) {
+      fetchMod();
+    }
+  }, [mod_id]);
+
+  if (loading) {
+    return (
+      <ContentState
+        state="loading"
+        contentName="mod"
+        loadingText="Loading mod details..."
+      />
+    );
+  }
+
+  if (error || !mod) {
+    return (
+      <ContentState
+        state="error"
+        contentName="mod"
+        errorText={error || 'Mod not found'}
+      />
+    );
+  }
 
   return (
     <div {...stylex.props(styles.container)}>
@@ -96,7 +144,7 @@ export function ModDetail() {
       </div>
       <div {...stylex.props(styles.section)}>
         <h2 {...stylex.props(styles.sectionTitle)}>Links</h2>
-        <Link to={`/${mod.game.toLowerCase().replace(/ /g, '-')}`} {...stylex.props(styles.link)}>
+        <Link to={`/${gameshort}`} {...stylex.props(styles.link)}>
           Back to {mod.game}
         </Link>
       </div>

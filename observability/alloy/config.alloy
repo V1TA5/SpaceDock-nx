@@ -43,6 +43,10 @@ prometheus.scrape "infrastructure" {
       __address__ = "beyla:8999",
       job         = "beyla",
     },
+    {
+     __address__ = "pyroscope:4040",
+     job         = "pyroscope",
+    },
   ]
 
   scrape_interval = "15s"
@@ -194,10 +198,47 @@ faro.receiver "frontend" {
 
 // ==========================================
 // DOCKER CONTAINER DISCOVERY
+// SPACEDOCK ONLY
 // ==========================================
 
 discovery.docker "containers" {
   host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "spacedock_logs" {
+  targets = discovery.docker.containers.targets
+
+  // Only SpaceDock Compose containers
+  rule {
+    source_labels = [
+      "__meta_docker_container_label_com_docker_compose_project",
+    ]
+    regex  = "spacedock"
+    action = "keep"
+  }
+
+  // Container name
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex        = "/(.*)"
+    target_label = "container"
+  }
+
+  // Compose service
+  rule {
+    source_labels = [
+      "__meta_docker_container_label_com_docker_compose_service",
+    ]
+    target_label = "compose_service"
+  }
+
+  // Compose project
+  rule {
+    source_labels = [
+      "__meta_docker_container_label_com_docker_compose_project",
+    ]
+    target_label = "compose_project"
+  }
 }
 
 
@@ -208,7 +249,7 @@ discovery.docker "containers" {
 loki.source.docker "containers" {
   host = "unix:///var/run/docker.sock"
 
-  targets = discovery.docker.containers.targets
+  targets = discovery.relabel.spacedock_logs.output
 
   forward_to = [
     loki.write.default.receiver,

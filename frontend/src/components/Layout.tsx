@@ -8,6 +8,7 @@ import {
 } from 'react';
 
 import { Link, useNavigate, Outlet } from 'react-router';
+import { useTranslation } from 'react-i18next';
 import * as stylex from '@stylexjs/stylex';
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
 
@@ -386,7 +387,7 @@ const styles = stylex.create({
     flex: 1,
     minWidth: 0,
     marginLeft: DIMS.sidebarWidth,
-    padding: spacing.lg,
+    padding: spacing.md,
     backgroundColor: colors.bg,
     color: colors.text,
 
@@ -528,7 +529,7 @@ export function Layout({
   searchPath = '/search',
   onLogout,
 }: LayoutProps) {
-
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const [dark, setDark] = useDarkMode();
@@ -770,7 +771,7 @@ export function Layout({
                 icon={BookOpen}
                 onNavigate={closeSidebar}
               >
-                Blog
+                {t('navigation.blog')}
               </NavItem>
 
               <NavItem
@@ -778,7 +779,7 @@ export function Layout({
                 icon={Heart}
                 onNavigate={closeSidebar}
               >
-                Donate
+                {t('navigation.donate')}
               </NavItem>
 
               <NavItem
@@ -786,7 +787,7 @@ export function Layout({
                 icon={MessageCircle}
                 onNavigate={closeSidebar}
               >
-                Chat
+                {t('navigation.chat')}
               </NavItem>
 
             </div>
@@ -846,28 +847,28 @@ export function Layout({
           href="https://github.com/KSP-SpaceDock/SpaceDock"
           {...stylex.props(styles.footerLink)}
         >
-          Source Code
+          {t('navigation.sourceCode')}
         </a>
 
         <a
           href="https://github.com/KSP-SpaceDock/SpaceDock/blob/master/api.md"
           {...stylex.props(styles.footerLink)}
         >
-          API
+          {t('navigation.api')}
         </a>
 
         <Link
           to="/privacy"
           {...stylex.props(styles.footerLink)}
         >
-          Terms &amp; Privacy
+          {t('navigation.termsAndPrivacy')}
         </Link>
 
         <a
           href="mailto:alpha@spacedock.info"
           {...stylex.props(styles.footerLink)}
         >
-          Support
+          {t('navigation.support')}
         </a>
 
         <a

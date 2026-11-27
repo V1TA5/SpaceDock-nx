@@ -1,4 +1,3 @@
-
 {
   "name": "spacedock-frontend",
   "version": "3.1.0",
@@ -36,18 +35,21 @@
     "@tanstack/react-query": "latest",
     "@tanstack/react-virtual": "latest",
     "date-fns": "latest",
-    "zod": "latest",
+    "i18next": "^27.2.7",
+    "i18next-browser-languagedetector": "^8.3.1",
     "lucide-react": "latest",
     "react": "latest",
     "react-dom": "latest",
+    "react-i18next": "^18.0.3",
     "react-router": "latest",
     "react-router-dom": "^7.18.5",
-    "web-vitals": "latest"
+    "web-vitals": "latest",
+    "zod": "latest"
   },
   "devDependencies": {
     "@axe-core/playwright": "latest",
     "@eslint/js": "^9.39.5",
-    "@playwright/test": "latest",
+    "@playwright/test": "^1.65.1",
     "@stylexjs/eslint-plugin": "latest",
     "@stylexjs/unplugin": "latest",
     "@testing-library/dom": "latest",

@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { Link } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
 import { colors, fonts } from '../styles/tokens.stylex';
+import { ContentState } from '../components/states/ContentState';
 
 const styles = stylex.create({
   container: { padding: 24 },
@@ -67,11 +68,12 @@ export function BlogIndex() {
     <div {...stylex.props(styles.container)}>
       <h1 {...stylex.props(styles.heading)}>Blog</h1>
 
-      {loading && <div {...stylex.props(styles.loading)}>Loading...</div>}
-
-      {!loading && posts.length === 0 && (
-        <div {...stylex.props(styles.loading)}>No blog posts yet.</div>
-      )}
+      <ContentState
+        state={loading ? 'loading' : posts.length === 0 ? 'empty' : 'loaded'}
+        contentName="blog posts"
+        loadingText="Loading blog posts..."
+        emptyText="No blog posts yet."
+      />
 
       {!loading && posts.length > 0 && (
         <div {...stylex.props(styles.grid)}>

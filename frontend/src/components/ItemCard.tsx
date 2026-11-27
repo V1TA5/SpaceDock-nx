@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
 import { colors, fonts, spacing, radii } from '../styles/tokens.stylex';
@@ -6,9 +6,8 @@ import fallbackThumbnail from '../assets/images/background-s.png';
 
 const styles = stylex.create({
   card: {
-    flex: '1 1 280px',
-    minWidth: 280,
-    maxWidth: '100%',
+    flex: '1 1 9cm',
+    maxWidth: '9cm',
     borderRadius: radii.sm,
     overflow: 'hidden',
     borderWidth: 1,
@@ -37,8 +36,7 @@ const styles = stylex.create({
   version: {
     position: 'absolute',
     top: spacing.sm,
-    left: spacing.sm,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    right: spacing.sm,
     color: '#fff',
     padding: `${spacing.xs} ${spacing.sm}`,
     fontSize: 12,
@@ -57,6 +55,27 @@ const styles = stylex.create({
     marginBottom: 0,
     marginTop: 0,
   },
+  cardHovered: {
+    borderColor: colors.primary,
+  },
+  hoverOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.md,
+  },
+  hoverDescription: {
+    color: '#fff',
+    fontSize: 13,
+    textAlign: 'center',
+    fontFamily: fonts.body,
+  },
 });
 
 export interface ItemCardProps {
@@ -64,12 +83,16 @@ export interface ItemCardProps {
   image?: string;
   title: string;
   version?: string;
+  gameVersion?: string;
+  description?: string;
+  downloads?: number;
   children?: ReactNode;
 }
 
-export function ItemCard({ to, image, title, version, children }: ItemCardProps) {
+export function ItemCard({ to, image, title, version, gameVersion, description, downloads, children }: ItemCardProps) {
+  const [hovered, setHovered] = useState(false);
   return (
-    <Link to={to} {...stylex.props(styles.card)}>
+    <Link to={to} {...stylex.props(styles.card, hovered && styles.cardHovered)} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
       <div {...stylex.props(styles.imageWrapper)}>
         <img
           src={image || fallbackThumbnail}
@@ -77,7 +100,12 @@ export function ItemCard({ to, image, title, version, children }: ItemCardProps)
           {...stylex.props(styles.image)}
         />
         {version && (
-          <span {...stylex.props(styles.version)}>{version}</span>
+          <span {...stylex.props(styles.version)}>{version}{gameVersion ? ` for ${gameVersion}` : ''}</span>
+        )}
+        {hovered && description && (
+          <div {...stylex.props(styles.hoverOverlay)}>
+            <span {...stylex.props(styles.hoverDescription)}>{description}</span>
+          </div>
         )}
       </div>
       <div {...stylex.props(styles.info)}>

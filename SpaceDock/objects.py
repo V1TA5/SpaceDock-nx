@@ -614,10 +614,12 @@ class Media(Base):  # type: ignore
         return '<Media %r>' % self.hash
 
 
-class GameVersion(Base):  # type: ignore
+class GameVersion(Base):
     __tablename__ = 'gameversion'
+
     id = Column(Integer, primary_key=True)
     friendly_version = Column(String(128))
+    created = Column(DateTime, default=datetime.now)
     game_id = Column(Integer, ForeignKey('game.id', ondelete='CASCADE'))
     game = relationship('Game', backref=backref('versions', passive_deletes=True))
 

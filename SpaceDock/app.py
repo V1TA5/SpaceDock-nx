@@ -110,6 +110,15 @@ def serve_frontend(path):
     from flask import abort
     abort(404)
 
+# Serve uploaded files from storage directory
+@app.route('/static/<path:filename>')
+def serve_static(filename):
+    from flask import send_from_directory
+    storage = _cfg('storage')
+    if not storage:
+        abort(404)
+    return send_from_directory(storage, filename)
+
 try:
     locale.setlocale(locale.LC_ALL, 'en_US')
 except:

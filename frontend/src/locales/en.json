@@ -1,0 +1,102 @@
+{
+  "navigation": {
+    "blog": "Blog",
+    "donate": "Donate",
+    "chat": "Chat",
+    "sourceCode": "Source Code",
+    "api": "API",
+    "termsAndPrivacy": "Terms & Privacy",
+    "support": "Support",
+    "discord": "Discord",
+    "irc": "IRC"
+  },
+  "home": {
+    "loading": "Loading games..."
+  },
+  "gameDetail": {
+    "loading": "Loading game...",
+    "notFound": "Game not found",
+    "featuredMods": "Featured Mods",
+    "viewAll": "View all →",
+    "loadingFeatured": "Loading featured mods...",
+    "noFeatured": "No featured mods yet.",
+    "mods": "Mods",
+    "users": "Users",
+    "downloads": "Downloads",
+    "tabs": {
+      "all": "All",
+      "mods": "Mods",
+      "vessels": "Vessels",
+      "parts": "Parts"
+    },
+    "newMods": "New Mods",
+    "loadingNew": "Loading new mods...",
+    "noNew": "No new mods yet.",
+    "topMods": "Top Mods",
+    "loadingTop": "Loading top mods...",
+    "noTop": "No top mods yet."
+  },
+  "modsList": {
+    "loading": "Loading mods...",
+    "empty": "No mods found",
+    "error": "Error: {{message}}",
+    "sort": {
+      "new": "New Mods",
+      "top": "Top Mods",
+      "featured": "Featured Mods",
+      "all": "All Mods"
+    },
+    "tabs": {
+      "new": "New",
+      "top": "Top",
+      "featured": "Featured",
+      "all": "All"
+    },
+    "by": "by {{author}}",
+    "downloads": "{{count}} downloads"
+  },
+  "search": {
+    "title": "Search",
+    "placeholder": "Search mods...",
+    "button": "Search",
+    "loading": "Searching...",
+    "error": "Error searching"
+  },
+  "contentState": {
+    "loading": {
+      "default": "Loading...",
+      "games": "Loading games...",
+      "mods": "Loading mods...",
+      "mod": "Loading mod details...",
+      "game": "Loading game...",
+      "featuredMods": "Loading featured mods...",
+      "profile": "Loading profile...",
+      "blogPosts": "Loading blog posts...",
+      "blogPost": "Loading blog post...",
+      "randomMod": "Finding a random mod...",
+      "results": "Searching..."
+    },
+    "empty": {
+      "default": "Nothing here yet.",
+      "games": "No games available.",
+      "mods": "No mods found.",
+      "featuredMods": "No featured mods yet.",
+      "profile": "Profile not found.",
+      "blogPosts": "No blog posts yet.",
+      "page": "The page you're looking for doesn't exist or has been moved."
+    },
+    "error": {
+      "default": "Failed to load.",
+      "games": "Failed to load games.",
+      "mods": "Failed to load mods.",
+      "mod": "Failed to load mod.",
+      "game": "Game not found.",
+      "featuredMods": "Failed to load featured mods.",
+      "profile": "Failed to load profile.",
+      "blogPosts": "Failed to load blog posts.",
+      "blogPost": "Failed to load blog post.",
+      "results": "Error searching.",
+      "page": "Page not found."
+    }
+  }
+}

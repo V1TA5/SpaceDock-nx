@@ -1,7 +1,7 @@
 FROM python:3.10 AS backend-dev
 ENV PYTHONUNBUFFERED=1
+RUN apt-get update && apt-get install -y aria2 && rm -rf /var/lib/apt/lists/*
 RUN useradd -m -d /opt/spacedock -s /bin/bash spacedock
-RUN pip3 install --upgrade pip setuptools wheel pip-licenses
 WORKDIR /opt/spacedock
 ADD requirements-backend.txt ./
 RUN pip3 install -r requirements-backend.txt

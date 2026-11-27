@@ -1,0 +1,14 @@
+@keyframes csRocketBounce {
+  0%, 100% { transform: translate(-50%, -50%); }
+  50% { transform: translate(-50%, -60%); }
+}
+
+@keyframes csFlameFlicker {
+  0% { border-top-width: 12px; opacity: 0.8; }
+  100% { border-top-width: 20px; opacity: 1; }
+}
+
+@keyframes csStarTwinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}

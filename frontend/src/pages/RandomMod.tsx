@@ -51,9 +51,10 @@ export function RandomMod() {
   }, [navigate]);
 
   return (
-    <div {...stylex.props(styles.container)}>
-      <h1 {...stylex.props(styles.heading)}>Random Mod</h1>
-      <p {...stylex.props(styles.text)}>Finding a random mod...</p>
-    </div>
+    <ContentState
+      state="loading"
+      contentName="random mod"
+      loadingText="Finding a random mod..."
+    />
   );
 }

@@ -1,19 +1,31 @@
+
 #!/usr/bin/env python3
 import os
 import sys
+import random
+import shutil
+import datetime
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import click
-import werkzeug.security
 from werkzeug.utils import secure_filename
 
 from SpaceDock.config import site_logger, _cfg
-from SpaceDock.database import create_database, create_tables, drop_database, db, engine
+from SpaceDock.database import (
+    create_database,
+    create_tables,
+    drop_database,
+    db,
+    engine,
+)
 
 
 def _get_alembic_config():
     if os.path.isfile('alembic.ini'):
         from alembic.config import Config
         return Config('alembic.ini')
+
     site_logger.error('Unable to locate alembic.ini')
     return None
 
@@ -31,15 +43,15 @@ def cli_db():
 @cli_db.command('wait')
 def wait_database():
     from sqlalchemy import create_engine
-    from sqlalchemy.engine.url import URL
+
     site_logger.info('Waiting for database to come online...')
-    u = engine.url
-    pg_engine = create_engine(URL.create(u.drivername, u.username, u.password,
-                                         u.host, u.port))
+
+    pg_engine = create_engine(engine.url)
+
     while True:
         try:
             connection = pg_engine.connect()
-            site_logger.info('Successfully connected to the database')
+            site_logger.info('Successfully connected to database')
             connection.close()
             return
         except Exception as exc:
@@ -49,405 +61,1362 @@ def wait_database():
 
 
 @cli_db.command('initialize')
-@click.option('--force', is_flag=True,
-              help='Create tables and stamp alembic version '
-                   'even if the database had already existed')
+@click.option('--force', is_flag=True)
 def initialize_database(force):
-    """Create the database, create tables and stamp alembic version"""
+    """Create database, tables and stamp Alembic."""
     site_logger.info('Creating database...')
+
     created = create_database()
+
     if created:
         site_logger.info('Database created')
+
     if created or force:
-        site_logger.info('Creating tables...')
         create_tables()
-        site_logger.info('Stamping alembic version...')
+
         cfg = _get_alembic_config()
+
         if cfg is not None:
             from alembic import command
-            command.stamp(cfg, "head")
-            site_logger.info('Alembic version stamped as "head"')
+            command.stamp(cfg, 'head')
+
     site_logger.info('Done')
 
 
 @cli_db.command('migrate')
 def migrate_database():
-    """Migrate the database if needed"""
+    """Migrate database if needed."""
     cfg = _get_alembic_config()
-    if cfg is not None:
-        from alembic import command
-        site_logger.info('Migrating database...')
-        command.upgrade(cfg, 'head')
-        site_logger.info('Done')
-        sys.exit(0)
-    sys.exit(1)
+
+    if cfg is None:
+        sys.exit(1)
+
+    from alembic import command
+
+    site_logger.info('Migrating database...')
+    command.upgrade(cfg, 'head')
+    site_logger.info('Done')
 
 
 @cli_db.command('drop')
 def drop_db():
-    """Drop the database."""
+    """Drop database."""
     site_logger.info('Dropping database...')
     drop_database()
     site_logger.info('Done')
 
+
 @cli_db.command('populate')
-@click.option('--num-users', type=int, default=5000, help='Number of users to create')
-@click.option('--mods-per-user-min', type=int, default=0, help='Min mods per user')
-@click.option('--mods-per-user-max', type=int, default=11, help='Max mods per user')
-@click.option('--versions-per-mod-min', type=int, default=1, help='Min versions per mod')
-@click.option('--versions-per-mod-max', type=int, default=30, help='Max versions per mod')
-@click.option('--num-games-min', type=int, default=20, help='Min number of games')
-@click.option('--num-games-max', type=int, default=30, help='Max number of games')
-@click.option('--game-versions-min', type=int, default=5, help='Min versions per game')
-@click.option('--game-versions-max', type=int, default=30, help='Max versions per game')
-@click.option('--categories-per-game-min', type=int, default=1, help='Min categories per game')
-@click.option('--categories-per-game-max', type=int, default=10, help='Max categories per game')
-@click.option('--followers-per-mod-min', type=int, default=1, help='Min followers per mod')
-@click.option('--followers-per-mod-max', type=int, default=500, help='Max followers per mod')
-@click.option('--num-blog-posts', type=int, default=200, help='Number of blog posts')
-@click.option('--seed', type=int, default=42, help='Random seed for reproducibility')
-@click.option('--test', is_flag=True, help='Create minimal test data (admin, user, KSP game)')
-def populate_database(num_users, mods_per_user_min, mods_per_user_max, versions_per_mod_min,
-                      versions_per_mod_max, num_games_min, num_games_max, game_versions_min,
-                      game_versions_max, categories_per_game_min, categories_per_game_max,
-                      followers_per_mod_min, followers_per_mod_max, num_blog_posts, seed, test):
+@click.option('--num-users', type=int, default=50)
+@click.option('--mods-per-user-min', type=int, default=0)
+@click.option('--mods-per-user-max', type=int, default=3)
+@click.option('--versions-per-mod-min', type=int, default=1)
+@click.option('--versions-per-mod-max', type=int, default=3)
+@click.option('--num-games-min', type=int, default=6)
+@click.option('--num-games-max', type=int, default=12)
+@click.option('--game-versions-min', type=int, default=1)
+@click.option('--game-versions-max', type=int, default=3)
+@click.option('--categories-per-game-min', type=int, default=1)
+@click.option('--categories-per-game-max', type=int, default=3)
+@click.option('--followers-per-mod-min', type=int, default=1)
+@click.option('--followers-per-mod-max', type=int, default=5)
+@click.option('--num-blog-posts', type=int, default=5)
+@click.option('--seed', type=int, default=42)
+@click.option('--test', is_flag=True)
+def populate_database(
+    num_users,
+    mods_per_user_min,
+    mods_per_user_max,
+    versions_per_mod_min,
+    versions_per_mod_max,
+    num_games_min,
+    num_games_max,
+    game_versions_min,
+    game_versions_max,
+    categories_per_game_min,
+    categories_per_game_max,
+    followers_per_mod_min,
+    followers_per_mod_max,
+    num_blog_posts,
+    seed,
+    test,
+):
+    """Populate development or minimal automated test data."""
+
+    from sqlalchemy import text
+
+    site_logger.info('Resetting database tables...')
+
+    tables = [
+        'featured',
+        'mod_followers',
+        'modversion',
+        'gameversion',
+        'game_mod_category',
+        'mod',
+        'blog',
+        'mod_category',
+        'publisher',
+        'game',
+        'user',
+    ]
+
+    for table in tables:
+        db.execute(
+            text(f'TRUNCATE "{table}" RESTART IDENTITY CASCADE')
+        )
+
+    db.commit()
+
+    # Automated test fixtures are completely isolated.
     if test:
         _populate_test_data()
-    else:
-        import random
+        site_logger.info('Test data created')
+        return
+
+    # -----------------------------------------------------
+    # Development data imports
+    # -----------------------------------------------------
+
+    import bcrypt
+
     from faker import Faker
-    from SpaceDock.objects import (User, Publisher, Game, GameVersion, Mod, ModVersion,
-                                     ModCategory, GameModCategory, Featured, BlogPost, Following)
+
+    from SpaceDock.objects import (
+        User,
+        Publisher,
+        Game,
+        GameVersion,
+        Mod,
+        ModVersion,
+        ModCategory,
+        GameModCategory,
+        Featured,
+        BlogPost,
+        Following,
+    )
+
+    if num_users < 1:
+        raise click.BadParameter('At least one user is required')
+
+    if num_games_min < 1 or num_games_max < num_games_min:
+        raise click.BadParameter('Invalid game count range')
+
+    if versions_per_mod_min < 1 or versions_per_mod_max < versions_per_mod_min:
+        raise click.BadParameter('Invalid mod version range')
+
+    if game_versions_min < 1 or game_versions_max < game_versions_min:
+        raise click.BadParameter('Invalid game version range')
 
     random.seed(seed)
+    Faker.seed(seed)
+
     faker = Faker()
 
-    site_logger.info('Creating test data...')
+    oldest = datetime.datetime(2014, 1, 1)
+    now = datetime.datetime.now()
 
-    # Build all users in memory with prehashed password using bcrypt
-    import bcrypt
-    hashed_pw = bcrypt.hashpw(b"development", bcrypt.gensalt())
+    # -----------------------------------------------------
+    # Unique timestamp generator
+    #
+    # Each stage receives its own date interval.
+    # This guarantees enough chronological room.
+    #
+    # First game version = game creation date.
+    # First mod version = mod creation date.
+    # Those are intentional shared timestamps.
+    # -----------------------------------------------------
+
+    def random_dates(count, start, end):
+        if count == 0:
+            return []
+
+        if count < 0:
+            raise ValueError('Negative timestamp count')
+
+        if start >= end:
+            raise ValueError('Invalid timestamp interval')
+
+        total_microseconds = int(
+            (end - start).total_seconds() * 1_000_000
+        )
+
+        if count > total_microseconds + 1:
+            raise ValueError('Not enough unique timestamps')
+
+        values = sorted(
+            random.sample(
+                range(total_microseconds + 1),
+                count,
+            )
+        )
+
+        return [
+            start + datetime.timedelta(microseconds=value)
+            for value in values
+        ]
+
+    # -----------------------------------------------------
+    # Image cache
+    # -----------------------------------------------------
+
+    IMAGE_CACHE_DIR = '/opt/spacedock/storage/image-cache'
+    CACHE_SIZE = 300
+
+    def ensure_image_cache():
+        """Ensure the shared image stockpile contains 300 images."""
+
+        os.makedirs(IMAGE_CACHE_DIR, exist_ok=True)
+
+        existing = [
+            f for f in os.listdir(IMAGE_CACHE_DIR)
+            if f.lower().endswith('.jpg')
+            and os.path.getsize(
+                os.path.join(IMAGE_CACHE_DIR, f)
+            ) > 0
+        ]
+
+        missing = CACHE_SIZE - len(existing)
+
+        if missing <= 0:
+            site_logger.info(
+                'Image cache ready: %s images',
+                len(existing),
+            )
+            return
+
+        site_logger.info(
+            'Downloading %s missing cache images...',
+            missing,
+        )
+
+        def download_image(index):
+            filename = f'cache-{index}.jpg'
+            destination = os.path.join(
+                IMAGE_CACHE_DIR,
+                filename,
+            )
+
+            if os.path.exists(destination):
+                if os.path.getsize(destination) > 0:
+                    return True
+
+            url = (
+                f'https://picsum.photos/seed/cache-{index}/'
+                '800/400.jpg'
+            )
+
+            try:
+                request = urllib.request.Request(
+                    url,
+                    headers={'User-Agent': 'SpaceDock-DevData'},
+                )
+
+                with urllib.request.urlopen(
+                    request,
+                    timeout=45,
+                ) as response:
+                    data = response.read()
+
+                if not data:
+                    return False
+
+                with open(destination, 'wb') as image_file:
+                    image_file.write(data)
+
+                return True
+
+            except Exception as exc:
+                site_logger.warning(
+                    'Image download failed (%s): %s',
+                    index,
+                    exc,
+                )
+                return False
+
+        indices = range(CACHE_SIZE)
+
+        with ThreadPoolExecutor(max_workers=16) as executor:
+            results = list(
+                executor.map(download_image, indices)
+            )
+
+        cached = [
+            f for f in os.listdir(IMAGE_CACHE_DIR)
+            if f.lower().endswith('.jpg')
+            and os.path.getsize(
+                os.path.join(IMAGE_CACHE_DIR, f)
+            ) > 0
+        ]
+
+        if len(cached) < CACHE_SIZE:
+            raise RuntimeError(
+                f'Image cache incomplete: {len(cached)}/{CACHE_SIZE}. '
+                'Check network connectivity and retry.'
+            )
+
+        site_logger.info(
+            'Image cache ready: %s images',
+            len(cached),
+        )
+
+    def get_cached_image(destination):
+        """Copy a random stockpile image to an entity."""
+
+        os.makedirs(
+            os.path.dirname(destination),
+            exist_ok=True,
+        )
+
+        cached = [
+            f for f in os.listdir(IMAGE_CACHE_DIR)
+            if f.lower().endswith('.jpg')
+            and os.path.getsize(
+                os.path.join(IMAGE_CACHE_DIR, f)
+            ) > 0
+        ]
+
+        if not cached:
+            raise RuntimeError('Image cache is empty')
+
+        source = os.path.join(
+            IMAGE_CACHE_DIR,
+            random.choice(cached),
+        )
+
+        shutil.copy2(source, destination)
+
+    ensure_image_cache()
+
+    # -----------------------------------------------------
+    # Users
+    # -----------------------------------------------------
+
+    site_logger.info('Creating users...')
+
+    hashed_pw = bcrypt.hashpw(
+        b'development',
+        bcrypt.gensalt(),
+    )
+
+    # Reserve a separate timeline for users.
+    # Users must exist before their associated mods.
+    user_dates = random_dates(
+        num_users,
+        oldest,
+        now - datetime.timedelta(days=365),
+    )
+
     users = []
+
     for i in range(num_users):
-        u = User(username=f"user{i}", email=f"user{i}@example.com",
-                 public=random.choice([True, False]))
+        username = f'user{i}'
+        email = f'user{i}@example.com'
+
         if i == 0:
-            u.username = "admin"
-            u.email = "admin@example.com"
-            u.admin = True
+            username = 'admin'
+            email = 'admin@example.com'
+
         elif i == 1:
-            u.username = "user"
-            u.email = "user@example.com"
-        u.password = hashed_pw.decode('utf-8')
-        users.append(u)
+            username = 'user'
+            email = 'user@example.com'
+
+        user = User(
+            username=username,
+            email=email,
+            public=random.choice([True, False]),
+        )
+
+        user.password = hashed_pw.decode('utf-8')
+        user.created = user_dates[i]
+
+        if i == 0:
+            user.admin = True
+
+        users.append(user)
+
     db.add_all(users)
     db.commit()
-    site_logger.info(f'Created {len(users)} users')
 
-    # Publishers
-    pubs = [Publisher(name=faker.company()) for _ in range(10)]
-    db.add_all(pubs)
+    site_logger.info('Created %s users', len(users))
+
+    # -----------------------------------------------------
+    # User profile background images
+    # -----------------------------------------------------
+
+    site_logger.info('Assigning user profile backgrounds...')
+
+    for user in users:
+        bg_path = (
+            f'users/{user.username}_{user.id}/background.jpg'
+        )
+
+        full_path = os.path.join(
+            '/opt/spacedock/storage',
+            bg_path,
+        )
+
+        get_cached_image(full_path)
+
+        user.backgroundMedia = bg_path
+
     db.commit()
-    site_logger.info(f'Created {len(pubs)} publishers')
 
+    site_logger.info(
+        'Assigned backgrounds to %s users',
+        len(users),
+    )
+
+    # -----------------------------------------------------
+    # Publishers
+    # -----------------------------------------------------
+
+    site_logger.info('Creating publishers...')
+
+    publishers = [
+        Publisher(name=faker.company())
+        for _ in range(10)
+    ]
+
+    db.add_all(publishers)
+    db.commit()
+
+    site_logger.info(
+        'Created %s publishers',
+        len(publishers),
+    )
+
+    # -----------------------------------------------------
     # Games
+    # -----------------------------------------------------
+
+    site_logger.info('Creating games...')
+
+    num_games = random.randint(
+        num_games_min,
+        num_games_max,
+    )
+
+    game_dates = random_dates(
+        num_games,
+        oldest,
+        now - datetime.timedelta(days=180),
+    )
+
     games = []
-    num_games = random.randint(num_games_min, num_games_max)
+
     for i in range(num_games):
-        name = f"{faker.word().capitalize()} {faker.word().capitalize()}"
-        short = name.lower().replace(' ', '-') + f'-{random.randint(1000,9999)}'
-        games.append(Game(name=name, publisher_id=pubs[i % len(pubs)].id, short=short, active=True))
+        name = (
+            f'{faker.word().capitalize()} '
+            f'{faker.word().capitalize()}'
+        )
+
+        short = (
+            name.lower().replace(' ', '-')
+            + f'-{random.randint(1000, 9999)}'
+        )
+
+        game = Game(
+            name=name,
+            publisher_id=publishers[i % len(publishers)].id,
+            short=short,
+            active=True,
+        )
+
+        game.created = game_dates[i]
+        game.updated = game.created
+
+        games.append(game)
+
     db.add_all(games)
     db.commit()
-    site_logger.info(f'Created {len(games)} games')
 
-    # Game versions - all in memory, one commit
+    site_logger.info('Created %s games', len(games))
+
+    # -----------------------------------------------------
+    # Game thumbnail and background images
+    # -----------------------------------------------------
+
+    site_logger.info('Assigning game images...')
+
+    for game in games:
+        thumbnail_path = (
+            f'games/{game.short}/thumbnail.jpg'
+        )
+
+        background_path = (
+            f'games/{game.short}/background.jpg'
+        )
+
+        storage = '/opt/spacedock/storage'
+
+        get_cached_image(
+            os.path.join(storage, thumbnail_path)
+        )
+
+        get_cached_image(
+            os.path.join(storage, background_path)
+        )
+
+        game.thumbnail = thumbnail_path
+        game.background = background_path
+
+    db.commit()
+
+    site_logger.info(
+        'Assigned thumbnail and background to %s games',
+        len(games),
+    )
+
+    # -----------------------------------------------------
+    # Game versions
+    # -----------------------------------------------------
+
+    site_logger.info('Creating game versions...')
+
+    game_version_counts = {
+        game.id: random.randint(
+            game_versions_min,
+            game_versions_max,
+        )
+        for game in games
+    }
+
+    total_game_versions = sum(
+        game_version_counts.values()
+    )
+
+    # All later game versions are generated in a date window
+    # after their respective game's creation.
+    #
+    # First version shares exact game creation timestamp.
+    # Remaining versions are globally unique.
+    game_version_dates = {}
+
+    for game in games:
+        count = game_version_counts[game.id]
+
+        game_version_dates[game.id] = (
+            [game.created]
+            + random_dates(
+                count - 1,
+                game.created + datetime.timedelta(microseconds=1),
+                now,
+            )
+        )
+
     all_game_versions = []
-    for g in games:
-        num_versions = random.randint(game_versions_min, game_versions_max)
-        for v in range(1, num_versions + 1):
-            major = (v - 1) // 10
-            minor = (v - 1) % 10
-            all_game_versions.append(GameVersion(friendly_version=f"{major}.{minor}.0", game_id=g.id))
+
+    for game in games:
+        count = game_version_counts[game.id]
+
+        for v in range(count):
+            major = v // 10
+            minor = v % 10
+
+            version = GameVersion(
+                friendly_version=f'{major}.{minor}.0',
+                game_id=game.id,
+            )
+
+            version.created = game_version_dates[game.id][v]
+
+            all_game_versions.append(version)
+
     db.add_all(all_game_versions)
     db.commit()
-    site_logger.info(f'Created {len(all_game_versions)} game versions')
 
-    # Categories per game (1-10 each)
-    all_game_cats = []
-    for g in games:
-        num_cats = random.randint(categories_per_game_min, categories_per_game_max)
-        for _ in range(num_cats):
-            cat_name = faker.word().capitalize()
-            cat = ModCategory(name=cat_name, stub=cat_name.lower().replace(' ', '-'))
-            db.add(cat)
-            db.commit()
-            db.add(GameModCategory(game_id=g.id, category_id=cat.id, default=True, enabled=True))
-            all_game_cats.append(g.id)
+    site_logger.info(
+        'Created %s game versions',
+        len(all_game_versions),
+    )
+
+    # -----------------------------------------------------
+    # Game category records
+    # -----------------------------------------------------
+
+    site_logger.info('Creating game categories...')
+
+    all_categories = []
+    game_category_data = []
+
+    for game in games:
+        count = random.randint(
+            categories_per_game_min,
+            categories_per_game_max,
+        )
+
+        for _ in range(count):
+            category_name = faker.word().capitalize()
+
+            category = ModCategory(
+                name=category_name,
+                stub=category_name.lower().replace(' ', '-'),
+            )
+
+            all_categories.append(category)
+            game_category_data.append(
+                (game, category)
+            )
+
+    db.add_all(all_categories)
     db.commit()
-    site_logger.info(f'Created {len(all_game_cats)} game category links')
 
-    # Mods - build all in memory
+    category_links = []
+
+    for game, category in game_category_data:
+        category_links.append(
+            GameModCategory(
+                game_id=game.id,
+                category_id=category.id,
+                default=True,
+                enabled=True,
+            )
+        )
+
+    db.add_all(category_links)
+    db.commit()
+
+    site_logger.info(
+        'Created %s categories',
+        len(all_categories),
+    )
+
+    site_logger.info(
+        'Created %s game category links',
+        len(category_links),
+    )
+
+    # -----------------------------------------------------
+    # Mods
+    # -----------------------------------------------------
+
     site_logger.info('Building mods...')
-    mods = []
-    mod_counter = 0
+
+    mods_data = []
+
+    for game in games:
+        game_categories = [
+            category
+            for linked_game, category in game_category_data
+            if linked_game.id == game.id
+        ]
+
+        for category in game_categories:
+            # Guarantee at least 12 mods per category.
+            for _ in range(12):
+                owner = random.choice(users)
+
+                mods_data.append({
+                    'user': owner,
+                    'game': game,
+                    'category': category,
+                })
+
+    # Add additional random mods per user.
     for user in users:
-        num_mods = random.randint(mods_per_user_min, mods_per_user_max)
-        for _ in range(num_mods):
-            mod_counter += 1
-            g = random.choice(games)
-            mods.append({
-                'name': f"Mod_{mod_counter}_{faker.word()}",
+        count = random.randint(
+            mods_per_user_min,
+            mods_per_user_max,
+        )
+
+        for _ in range(count):
+            game = random.choice(games)
+
+            game_categories = [
+                category
+                for linked_game, category in game_category_data
+                if linked_game.id == game.id
+            ]
+
+            mods_data.append({
                 'user': user,
-                'game': g
+                'game': game,
+                'category': random.choice(game_categories),
             })
-    site_logger.info(f'Building {len(mods)} mods...')
 
-    # Insert all mods
-    mod_objs = []
-    for mod_data in mods:
-        m = Mod(name=mod_data['name'], user_id=mod_data['user'].id, game_id=mod_data['game'].id)
-        m.description = faker.paragraph()
-        m.license = random.choice(['CC BY-SA 4.0', 'MIT', 'GPL-3.0'])
-        m.homepage = faker.url()
-        m.published = True
-        game_cats = GameModCategory.query.filter_by(game_id=mod_data['game'].id).all()
-        if game_cats:
-            chosen = random.choice(game_cats)
-            m.category_id = chosen.category_id
-        mod_objs.append(m)
-    db.add_all(mod_objs)
+    random.shuffle(mods_data)
+
+    site_logger.info(
+        'Preparing %s mods...',
+        len(mods_data),
+    )
+
+    # -----------------------------------------------------
+    # Mod timestamps
+    #
+    # Every mod must be:
+    # 1. Newer than its owner.
+    # 2. Newer than its game.
+    # 3. Newer than its first game version.
+    #
+    # First mod version will share mod.created.
+    # -----------------------------------------------------
+
+    mod_dates = []
+
+    for mod_data in mods_data:
+        user = mod_data['user']
+        game = mod_data['game']
+
+        first_game_version = min(
+            game.versions,
+            key=lambda version: version.created,
+        )
+
+        earliest = max(
+            user.created,
+            game.created,
+            first_game_version.created,
+        )
+
+        mod_dates.append(earliest)
+
+    # Give every mod a unique timestamp.
+    #
+    # The upper bound is now. We use random offsets
+    # within the remaining timeline, then sort them
+    # to avoid collisions.
+    #
+    # Different parents may have different lower bounds.
+    # Generate candidates and verify each assignment.
+
+    indexed_mods = sorted(
+        range(len(mods_data)),
+        key=lambda index: mod_dates[index],
+    )
+
+    mod_timestamps = [None] * len(mods_data)
+
+    previous_date = oldest
+
+    for index in indexed_mods:
+        earliest = max(
+            mod_dates[index],
+            previous_date + datetime.timedelta(microseconds=1),
+        )
+
+        if earliest >= now:
+            raise RuntimeError(
+                'Not enough chronological space for mod creation dates'
+            )
+
+        # Randomly distribute dates across remaining timeline.
+        remaining = int(
+            (now - earliest).total_seconds()
+            * 1_000_000
+        )
+
+        offset = random.randint(
+            0,
+            max(0, remaining - 1),
+        )
+
+        created = earliest + datetime.timedelta(
+            microseconds=offset
+        )
+
+        mod_timestamps[index] = created
+        previous_date = created
+
+    # Ensure generated dates are chronological and valid.
+    for index, mod_data in enumerate(mods_data):
+        mod_data['created'] = mod_timestamps[index]
+
+        if mod_data['created'] <= mod_data['user'].created:
+            raise RuntimeError('Mod predates its owner')
+
+        if mod_data['created'] <= mod_data['game'].created:
+            raise RuntimeError('Mod predates its game')
+
+    # -----------------------------------------------------
+    # Insert mods
+    # -----------------------------------------------------
+
+    mod_objects = []
+
+    for index, mod_data in enumerate(mods_data):
+        mod = Mod(
+            name=f'Mod_{index + 1}_{faker.word()}',
+            user_id=mod_data['user'].id,
+            game_id=mod_data['game'].id,
+        )
+
+        mod.description = faker.paragraph()
+        mod.short_description = faker.sentence()
+        mod.license = random.choice([
+            'CC BY-SA 4.0',
+            'MIT',
+            'GPL-3.0',
+        ])
+
+        mod.homepage = faker.url()
+        mod.published = True
+
+        mod.created = mod_data['created']
+
+        mod.updated = mod.created + datetime.timedelta(
+            seconds=random.randint(1, 86400 * 30)
+        )
+
+        mod.category_id = mod_data['category'].id
+
+        mod_objects.append(mod)
+
+    db.add_all(mod_objects)
     db.commit()
-    site_logger.info(f'Created {len(mod_objs)} mods')
 
+    site_logger.info(
+        'Created %s mods',
+        len(mod_objects),
+    )
+
+    # -----------------------------------------------------
+    # Mod background and thumbnail images
+    # -----------------------------------------------------
+
+    site_logger.info('Assigning mod images...')
+
+    for mod in mod_objects:
+        base_path = mod.base_path()
+
+        background_path = os.path.join(
+            base_path,
+            'background.jpg',
+        )
+
+        thumbnail_path = os.path.join(
+            base_path,
+            'thumbnail.jpg',
+        )
+
+        storage = '/opt/spacedock/storage'
+
+        get_cached_image(
+            os.path.join(storage, background_path)
+        )
+
+        get_cached_image(
+            os.path.join(storage, thumbnail_path)
+        )
+
+        mod.background = background_path
+        mod.thumbnail = thumbnail_path
+
+    db.commit()
+
+    site_logger.info(
+        'Assigned background and thumbnail to %s mods',
+        len(mod_objects),
+    )
+
+    # -----------------------------------------------------
     # Mod versions
+    # -----------------------------------------------------
+
+    site_logger.info('Creating mod versions...')
+
     all_mod_versions = []
-    for i, mod_data in enumerate(mods):
-        m = mod_objs[i]
-        num_versions = random.randint(versions_per_mod_min, versions_per_mod_max)
-        for v in range(1, num_versions + 1):
-            major = (v - 1) // 10
-            minor = (v - 1) % 10
+
+    for index, mod_data in enumerate(mods_data):
+        mod = mod_objects[index]
+
+        count = random.randint(
+            versions_per_mod_min,
+            versions_per_mod_max,
+        )
+
+        game_versions = [
+            version
+            for version in all_game_versions
+            if version.game_id == mod.game_id
+        ]
+
+        game_versions.sort(
+            key=lambda version: version.created
+        )
+
+        if not game_versions:
+            raise RuntimeError(
+                f'No game versions for mod {mod.name}'
+            )
+
+        for version_index in range(count):
+            major = version_index // 10
+            minor = version_index % 10
             patch = random.randint(0, 9)
-            gv = GameVersion.query.filter_by(game_id=mod_data['game'].id).first()
-            if gv:
-                mv = ModVersion(friendly_version=f"{major}.{minor}.{patch}",
-                                gameversion_id=gv.id, mod_id=m.id,
-                                changelog=faker.paragraph())
-                mv.download_size = random.randint(10240, 1048576)
-                all_mod_versions.append(mv)
+
+            # First mod version is created at the exact
+            # same time as its parent mod.
+            if version_index == 0:
+                created = mod.created
+
+            else:
+                created = (
+                    mod.created
+                    + datetime.timedelta(
+                        microseconds=version_index
+                    )
+                )
+
+                if created > now:
+                    raise RuntimeError(
+                        'Mod version date exceeds current date'
+                    )
+
+            # Select a game version that existed when
+            # the mod version was released.
+            available_game_versions = [
+                gv for gv in game_versions
+                if gv.created <= created
+            ]
+
+            if not available_game_versions:
+                raise RuntimeError(
+                    'No compatible game version exists '
+                    f'for {mod.name}'
+                )
+
+            game_version = random.choice(
+                available_game_versions
+            )
+
+            version = ModVersion(
+                friendly_version=(
+                    f'{major}.{minor}.{patch}'
+                ),
+                gameversion_id=game_version.id,
+                mod_id=mod.id,
+                changelog=faker.paragraph(),
+            )
+
+            version.created = created
+
+            version.download_size = random.randint(
+                10240,
+                1048576,
+            )
+
+            all_mod_versions.append(version)
+
     db.add_all(all_mod_versions)
     db.commit()
-    site_logger.info(f'Created {len(all_mod_versions)} mod versions')
 
+    site_logger.info(
+        'Created %s mod versions',
+        len(all_mod_versions),
+    )
+
+    # -----------------------------------------------------
     # Followers
+    # -----------------------------------------------------
+
+    site_logger.info('Creating followers...')
+
     all_followings = []
-    for m in mod_objs:
-        num_followers = random.randint(followers_per_mod_min, followers_per_mod_max)
-        followers = random.sample(users, min(num_followers, len(users) - 1))
-        for f in followers:
-            all_followings.append(Following(mod=m, user=f))
+
+    for mod in mod_objects:
+        count = random.randint(
+            followers_per_mod_min,
+            followers_per_mod_max,
+        )
+
+        eligible_users = [
+            user for user in users
+            if user.id != mod.user_id
+        ]
+
+        followers = random.sample(
+            eligible_users,
+            min(count, len(eligible_users)),
+        )
+
+        for follower in followers:
+            all_followings.append(
+                Following(
+                    mod=mod,
+                    user=follower,
+                )
+            )
+
     db.add_all(all_followings)
     db.commit()
-    site_logger.info(f'Created {len(all_followings)} followers')
 
-    # Featured
-    featured = [Featured(mod_id=m.id, priority=i) for i, m in enumerate(mod_objs[:10])]
+    site_logger.info(
+        'Created %s followers',
+        len(all_followings),
+    )
+
+    # -----------------------------------------------------
+    # Featured mods
+    # -----------------------------------------------------
+
+    site_logger.info('Creating featured mods...')
+
+    featured = []
+    priority = 0
+
+    for game in games:
+        game_mods = [
+            mod for mod in mod_objects
+            if mod.game_id == game.id
+        ]
+
+        for mod in game_mods[:3]:
+            featured.append(
+                Featured(
+                    mod_id=mod.id,
+                    priority=priority,
+                )
+            )
+
+            priority += 1
+
     db.add_all(featured)
     db.commit()
-    site_logger.info('Created featured mods')
 
+    site_logger.info(
+        'Created %s featured mods',
+        len(featured),
+    )
+
+    # -----------------------------------------------------
     # Blog posts
-    posts = [BlogPost(title=faker.sentence(), text=faker.text()) for _ in range(num_blog_posts)]
+    # -----------------------------------------------------
+
+    site_logger.info('Creating blog posts...')
+
+    posts = [
+        BlogPost(
+            title=faker.sentence(),
+            text=faker.text(),
+        )
+        for _ in range(num_blog_posts)
+    ]
+
     db.add_all(posts)
     db.commit()
-    site_logger.info(f'Created {num_blog_posts} blog posts')
+
+    site_logger.info(
+        'Created %s blog posts',
+        len(posts),
+    )
+
+    # -----------------------------------------------------
+    # TIMELINE VALIDATION
+    # -----------------------------------------------------
+
+    site_logger.info('Validating creation timelines...')
+
+    for game in games:
+        if not game.created:
+            raise RuntimeError(
+                f'Game missing creation date: {game.name}'
+            )
+
+        versions = sorted(
+            game.versions,
+            key=lambda version: version.created,
+        )
+
+        if not versions:
+            raise RuntimeError(
+                f'Game has no versions: {game.name}'
+            )
+
+        if versions[0].created != game.created:
+            raise RuntimeError(
+                f'First game version date mismatch: {game.name}'
+            )
+
+        for previous, current in zip(
+            versions,
+            versions[1:],
+        ):
+            if current.created <= previous.created:
+                raise RuntimeError(
+                    f'Game versions not chronological: {game.name}'
+                )
+
+    for mod in mod_objects:
+        if mod.created <= mod.user.created:
+            raise RuntimeError(
+                f'Mod predates owner: {mod.name}'
+            )
+
+        if mod.created <= mod.game.created:
+            raise RuntimeError(
+                f'Mod predates game: {mod.name}'
+            )
+
+        versions = sorted(
+            mod.versions,
+            key=lambda version: version.created,
+        )
+
+        if not versions:
+            raise RuntimeError(
+                f'Mod has no versions: {mod.name}'
+            )
+
+        if versions[0].created != mod.created:
+            raise RuntimeError(
+                f'First mod version date mismatch: {mod.name}'
+            )
+
+        for previous, current in zip(
+            versions,
+            versions[1:],
+        ):
+            if current.created <= previous.created:
+                raise RuntimeError(
+                    f'Mod versions not chronological: {mod.name}'
+                )
+
+    for user in users:
+        if not user.created:
+            raise RuntimeError(
+                f'User missing creation date: {user.username}'
+            )
+
+        for mod in user.mods:
+            if mod.created <= user.created:
+                raise RuntimeError(
+                    f'Invalid user/mod timeline: {user.username}'
+                )
+
+    # -----------------------------------------------------
+    # IMAGE VALIDATION
+    # -----------------------------------------------------
+
+    site_logger.info('Validating cached images...')
+
+    storage = '/opt/spacedock/storage'
+
+    for user in users:
+        if not user.backgroundMedia:
+            raise RuntimeError(
+                f'Missing user image: {user.username}'
+            )
+
+        path = os.path.join(
+            storage,
+            user.backgroundMedia,
+        )
+
+        if not os.path.isfile(path):
+            raise RuntimeError(
+                f'User image missing on disk: {path}'
+            )
+
+    for game in games:
+        for image_path in (
+            game.thumbnail,
+            game.background,
+        ):
+            if not image_path:
+                raise RuntimeError(
+                    f'Missing game image: {game.name}'
+                )
+
+            path = os.path.join(storage, image_path)
+
+            if not os.path.isfile(path):
+                raise RuntimeError(
+                    f'Game image missing on disk: {path}'
+                )
+
+    for mod in mod_objects:
+        for image_path in (
+            mod.thumbnail,
+            mod.background,
+        ):
+            if not image_path:
+                raise RuntimeError(
+                    f'Missing mod image: {mod.name}'
+                )
+
+            path = os.path.join(storage, image_path)
+
+            if not os.path.isfile(path):
+                raise RuntimeError(
+                    f'Mod image missing on disk: {path}'
+                )
+
+    site_logger.info('All image checks passed')
+
+    site_logger.info('Development data population complete')
+
+    site_logger.info(
+        'Users: %s | Games: %s | Mods: %s',
+        len(users),
+        len(games),
+        len(mod_objects),
+    )
+
+    site_logger.info(
+        'Game versions: %s | Mod versions: %s',
+        len(all_game_versions),
+        len(all_mod_versions),
+    )
+
+
+# ---------------------------------------------------------
+# AUTOMATED TEST DATA
+#
+# Keep this separate from Faker development generation.
+# ---------------------------------------------------------
 
 def _populate_test_data():
-    from SpaceDock.objects import User, Publisher, Game, GameVersion
-    import bcrypt
-    hashed_pw = bcrypt.hashpw(b"development", bcrypt.gensalt())
+    from SpaceDock.objects import (
+        User,
+        Publisher,
+        Game,
+        GameVersion,
+    )
 
-    # Create admin user if doesn't exist
-    if not User.query.filter(User.username.ilike("admin")).first():
-        admin = User(username="admin", email="admin@example.com",
-                     admin=True, public=True)
+    import bcrypt
+
+    hashed_pw = bcrypt.hashpw(
+        b'development',
+        bcrypt.gensalt(),
+    )
+
+    if not User.query.filter(
+        User.username.ilike('admin')
+    ).first():
+        admin = User(
+            username='admin',
+            email='admin@example.com',
+            admin=True,
+            public=True,
+        )
+
         admin.password = hashed_pw.decode('utf-8')
+
         db.add(admin)
         db.commit()
+
         site_logger.info('Created admin user')
 
-    # Create normal user if doesn't exist
-    if not User.query.filter(User.username.ilike("user")).first():
-        user = User(username="user", email="user@example.com",
-                    public=True)
+    if not User.query.filter(
+        User.username.ilike('user')
+    ).first():
+        user = User(
+            username='user',
+            email='user@example.com',
+            public=True,
+        )
+
         user.password = hashed_pw.decode('utf-8')
+
         db.add(user)
         db.commit()
+
         site_logger.info('Created normal user')
 
     if not Publisher.query.first():
-        pub = Publisher(name='Squad')
-        db.add(pub)
+        publisher = Publisher(name='Squad')
+
+        db.add(publisher)
         db.commit()
-        site_logger.info('Created Squad publisher')
 
     if not Game.query.first():
-        game = Game(name='Kerbal Space Program',
-                    publisher_id=1,
-                    short='kerbal-space-program')
+        game = Game(
+            name='Kerbal Space Program',
+            publisher_id=1,
+            short='kerbal-space-program',
+        )
+
         game.active = True
+
         db.add(game)
         db.commit()
-        site_logger.info('Created KSP game')
 
     if not GameVersion.query.first():
-        game_version = GameVersion(friendly_version='1.0',
-                                   game_id=1)
-        db.add(game_version)
+        version = GameVersion(
+            friendly_version='1.0',
+            game_id=1,
+        )
+
+        db.add(version)
         db.commit()
-        site_logger.info('Created KSP version 1.0')
-    return
+
+    site_logger.info('Automated test fixtures ready')
+
+
+# ---------------------------------------------------------
+# EXISTING USER COMMANDS
+# ---------------------------------------------------------
 
 @cli_db.command('create-user')
-@click.argument('username', type=str)
-@click.option('--email', required=False, type=str, default='',
-              help='User email')
-@click.option('--password', required=False, type=str, default='',
-              help='User password')
-@click.option('--admin', is_flag=True,
-              help='Set admin flag')
-@click.option('--public', is_flag=True,
-              help='Set public flag')
+@click.argument('username')
+@click.option('--email', default='')
+@click.option('--password', default='')
+@click.option('--admin', is_flag=True)
+@click.option('--public', is_flag=True)
 def create_user(username, email, password, admin, public):
-    """Create a user. Does nothing if username already exists."""
     from SpaceDock.objects import User
-    u = User.query.filter(User.username.ilike(username)).first()
-    if u:
-        site_logger.info('User %s already exists, skipping', username)
-    else:
-        user = User(username=username, email=email, admin=admin, public=public)
-        if password:
-            user.set_password(password)
-        db.add(user)
-        db.commit()
-        site_logger.info('User created: %s (%s)', username, email)
-        site_logger.info('Username: %s', username)
-        site_logger.info('Email: %s', email)
-        site_logger.info('Admin: %s', admin)
-        site_logger.info('Public: %s', public)
+
+    existing = User.query.filter(
+        User.username.ilike(username)
+    ).first()
+
+    if existing:
+        site_logger.info(
+            'User %s already exists, skipping',
+            username,
+        )
+        return
+
+    user = User(
+        username=username,
+        email=email,
+        admin=admin,
+        public=public,
+    )
+
+    if password:
+        user.set_password(password)
+
+    db.add(user)
+    db.commit()
+
+    site_logger.info('User created: %s', username)
 
 
 @cli_db.command('update-user')
-@click.argument('username', type=str)
-@click.option('--email', required=False, type=str, default=None,
-              help='New email')
-@click.option('--password', required=False, type=str, default=None,
-              help='New password')
-@click.option('--admin', is_flag=True,
-              help='Set admin flag')
-@click.option('--public', is_flag=True,
-              help='Set public flag')
+@click.argument('username')
+@click.option('--email', default=None)
+@click.option('--password', default=None)
+@click.option('--admin', is_flag=True)
+@click.option('--public', is_flag=True)
 def update_user(username, email, password, admin, public):
-    """Update an existing user."""
     from SpaceDock.objects import User
-    u = User.query.filter(User.username.ilike(username)).first()
-    if not u:
+
+    user = User.query.filter(
+        User.username.ilike(username)
+    ).first()
+
+    if not user:
         site_logger.error('User %s not found', username)
         sys.exit(1)
+
     if email is not None:
-        u.email = email
+        user.email = email
+
     if password is not None:
-        u.set_password(password)
+        user.set_password(password)
+
     if admin:
-        u.admin = True
+        user.admin = True
+
     if public:
-        u.public = True
+        user.public = True
+
     db.commit()
-    site_logger.info('User updated: %s', username)
-    site_logger.info('Email: %s', u.email)
-    site_logger.info('Admin: %s', u.admin)
-    site_logger.info('Public: %s', u.public)
 
-@cli.group('migrate')
-def cli_migrate():
-    """Various data migrations"""
-
-
-def _download_bg(url, path):
-    import subprocess
-    sys.stdout.write("\rDownloading {0}...".format(path))
-    subprocess.call(['wget', '--output-document=' + path, url])
-    sys.stdout.write("\n")
-
-
-def _migrate_bg(old_path, base_path, filename):
-    full_path = os.path.join(_cfg('storage'), base_path)
-    if not os.path.exists(full_path):
-        os.makedirs(full_path)
-    path = os.path.join(full_path, filename)
-    _download_bg('https://vox.mediacru.sh/' + old_path, path)
-    return os.path.join(base_path, filename)
-
-
-@cli_migrate.command('backgrounds')
-def migrate_backgrounds():
-    from SpaceDock.objects import Mod
-    total = Mod.query.count()
-    for index, mod in enumerate(Mod.query):
-        if mod.background:
-            print("Handling {} ({} of {})".format(mod.name, index + 1, total))
-            filetype = os.path.splitext(os.path.basename(mod.background))[1]
-            filename = secure_filename(mod.name) + filetype
-            mod.background = _migrate_bg(mod.background, mod.base_path(), filename)
-            db.commit()
-
-
-@cli_migrate.command('profiles')
-def migrate_profiles():
-    from SpaceDock.objects import User
-    total = User.query.count()
-    for index, user in enumerate(User.query):
-        if user.backgroundMedia:
-            print("Handling {} ({} of {})".format(user.username, index + 1, total))
-            filetype = os.path.splitext(os.path.basename(user.backgroundMedia))[1]
-            filename = secure_filename(user.username) + filetype
-            user.backgroundMedia = _migrate_bg(user.backgroundMedia, user.base_path(), filename)
-            db.commit()
-
-
-@cli.group('admin')
-def cli_admin():
-    """Administrative tasks"""
-
-
-@cli_admin.command('delete_user')
-@click.argument('username', required=True, type=str)
-def delete_user(username):
-    from SpaceDock.objects import User
-    user = User.query.filter(User.username == username).first()
-    if not user:
-        site_logger.error('User not found')
-        sys.exit(1)
-    db.delete(user)
-    db.commit()
-    site_logger.error('User %s was deleted', username)
-
-
-@cli_admin.command('order_versions')
-def order_versions():
-    from SpaceDock.objects import Mod
-    for m in Mod.query:
-        if not m.versions:
-            continue
-        versions = sorted(m.versions, key=lambda v: v.created)
-        m.default_version_id = versions[-1].id
-        site_logger.info("Set version %s as the default for %s",
-                         versions[-1].friendly_version, m.name)
-        for i, v in enumerate(versions):
-            site_logger.info("Setting sort order %s on %s %s", i, m.name, v.friendly_version)
-            v.sort_index = i
-        db.commit()
+    site_logger.info('Updated user: %s', username)
 
 
 if __name__ == '__main__':

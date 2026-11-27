@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
 import { Search as SearchIcon } from 'lucide-react';
 import { useSearch } from '../features/mods/api/mods';
+import { ContentState } from '../components/states/ContentState';
+import { useTranslation } from 'react-i18next';
 import { colors, fonts } from '../styles/tokens.stylex';
 
 const styles = stylex.create({
@@ -49,6 +51,7 @@ const styles = stylex.create({
 });
 
 export function SearchPage() {
+  const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const query = params.get('q') || '';
   const [searchQuery, setSearchQuery] = useState(query);
@@ -63,23 +66,35 @@ export function SearchPage() {
 
   return (
     <div {...stylex.props(styles.container)}>
-      <h1 {...stylex.props(styles.title)}>Search</h1>
+      <h1 {...stylex.props(styles.title)}>{t('search.title')}</h1>
       <form onSubmit={handleSearch} {...stylex.props(styles.searchForm)}>
         <input
           type="text"
-          placeholder="Search mods..."
+          placeholder={t('search.placeholder')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           {...stylex.props(styles.searchInput)}
         />
         <button type="submit" {...stylex.props(styles.searchButton)}>
           <SearchIcon size={16} />
-          Search
+          {t('search.button')}
         </button>
       </form>
-      {isLoading && <div {...stylex.props(styles.loading)}>Searching...</div>}
-      {error && <div {...stylex.props(styles.loading)}>Error searching</div>}
-      {!isLoading && data && (
+      {isLoading && (
+        <ContentState
+          state="loading"
+          contentName="results"
+          loadingText={t('search.loading')}
+        />
+      )}
+      {error && (
+        <ContentState
+          state="error"
+          contentName="results"
+          errorText={t('search.error')}
+        />
+      )}
+      {!isLoading && !error && data && (
         <div>
           <h2>Mods</h2>
           {data.mods?.length > 0 ? (
