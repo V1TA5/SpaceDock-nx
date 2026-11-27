@@ -9,5 +9,10 @@ setup(
         author_email='github.v@52k.de',
         description='Website engine for Kerbal Space Program mods',
         packages=find_packages(),
-        scripts=['spacedock']
+        scripts=['spacedock.py'],
+        entry_points={
+            'console_scripts': [
+                'spacedock=spacedock:cli'
+            ]
+        }
 )

@@ -15,6 +15,7 @@ spacedock-db.bak
 !SpaceDock
 !templates
 !spacedock
+!spacedock.py
 
 !setup.py
 !requirements*.txt

@@ -387,7 +387,7 @@ const styles = stylex.create({
     flex: 1,
     minWidth: 0,
     marginLeft: DIMS.sidebarWidth,
-    padding: spacing.md,
+    padding: 0,
     backgroundColor: colors.bg,
     color: colors.text,
 
