@@ -108,6 +108,49 @@ services:
     build:
       context: ./
       target: backend-dev
+      args:
+        ENVIRONMENT: ${ENVIRONMENT:-dev}
+        SITE_NAME: ${SITE_NAME:-Spacedock.Info}
+        CAPTION: ${CAPTION:-A community modding site for Kerbal Space Program}
+        SUPPORT_MAIL: ${SUPPORT_MAIL:-support@spacedock.info}
+        ACTIVATION_MAIL: ${ACTIVATION_MAIL:-}
+        SOURCE_CODE: ${SOURCE_CODE:-https://github.com/KSP-SpaceDock/SpaceDock}
+        SUPPORT_CHANNELS: ${SUPPORT_CHANNELS:-{"Discord":"https://discord.gg/htPQYqC"}}
+        DONATION_LINK: ${DONATION_LINK:-}
+        DONATION_HEADER_LINK: ${DONATION_HEADER_LINK:-false}
+        REGISTRATION: ${REGISTRATION:-true}
+        KSP_GAME_ID: ${KSP_GAME_ID:-}
+        KSP2_GAME_ID: ${KSP2_GAME_ID:-}
+        THUMBNAIL_SIZE: ${THUMBNAIL_SIZE:-320x195}
+        THUMBNAIL_QUALITY: ${THUMBNAIL_QUALITY:-80}
+        PROTOCOL: ${PROTOCOL:-http}
+        DOMAIN: ${DOMAIN:-localhost:5080}
+        SECRET_KEY: ${SECRET_KEY:-hello world}
+        CDN_DOMAIN: ${CDN_DOMAIN:-}
+        CDN_INTERNAL: ${CDN_INTERNAL:-}
+        USE_X_ACCEL: ${USE_X_ACCEL:-false}
+        SMTP_HOST: ${SMTP_HOST:-}
+        SMTP_PORT: ${SMTP_PORT:-}
+        SMTP_USER: ${SMTP_USER:-}
+        SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+        SMTP_TLS: ${SMTP_TLS:-false}
+        ERROR_TO: ${ERROR_TO:-}
+        ERROR_FROM: ${ERROR_FROM:-}
+        STORAGE: ${STORAGE:-/opt/spacedock/storage}
+        HOOK_SECRET: ${HOOK_SECRET:-}
+        HOOK_REPOSITORY: ${HOOK_REPOSITORY:-KSP-SpaceDock/SpaceDock}
+        HOOK_BRANCH: ${HOOK_BRANCH:-master}
+        RESTART_COMMAND: ${RESTART_COMMAND:-systemd-restart.sh}
+        PROJECT_WONDERFUL_ID: ${PROJECT_WONDERFUL_ID:-}
+        GOOGLE_ANALYTICS_ID: ${GOOGLE_ANALYTICS_ID:-}
+        GOOGLE_ANALYTICS_DOMAIN: ${GOOGLE_ANALYTICS_DOMAIN:-}
+        DISQUS_ID: ${DISQUS_ID:-}
+        PROFILE_DIR: ${PROFILE_DIR:-}
+        PROFILE_THRESHOLD_MS: ${PROFILE_THRESHOLD_MS:-}
+        REQUESTS_PER_PROFILE: ${REQUESTS_PER_PROFILE:-}
+        CLAMAV_HOST: ${CLAMAV_HOST:-}
+        CLAMAV_PORT: ${CLAMAV_PORT:-}
+        CLAMAV_QUARANTINE_FOLDER: ${CLAMAV_QUARANTINE_FOLDER:-}
 
     user: spacedock
 
@@ -119,12 +162,14 @@ services:
       FLASK_DEBUG: "1"
       SQLALCHEMY_WARN_20: "1"
 
+      # Runtime config (differs between dev/prod)
       CONNECTION_STRING: ${CONNECTION_STRING:-postgresql://postgres:spacedock-dev-password@db:5432/spacedock}
+      REDIS_CONNECTION: ${REDIS_CONNECTION:-redis://redis:6379/0}
 
+      # Observability (runtime)
       PYROSCOPE_SERVER_ADDRESS: http://pyroscope:4040
       PYROSCOPE_APP_NAME: spacedock.backend
       PYROSCOPE_ENABLED: "true"
-
       OTEL_SERVICE_NAME: spacedock-api
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
@@ -204,6 +249,10 @@ services:
 
     build:
       context: ./frontend
+      args:
+        API_URL: ${API_URL:-localhost:9998}
+        FRONTEND_URL: ${FRONTEND_URL:-localhost:5080}
+        CDN_DOMAIN: ${CDN_DOMAIN:-localhost:5080}
 
     ports:
       - "0.0.0.0:5080:80"

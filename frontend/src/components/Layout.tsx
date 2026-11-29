@@ -46,6 +46,7 @@ import {
 const DIMS = {
   headerHeight: 56,
   sidebarWidth: 240,
+  sidebarCollapsedWidth: 64,
 };
 
 // ============================================
@@ -159,7 +160,7 @@ const styles = stylex.create({
     appearance: 'none',
     backgroundColor: 'transparent',
     borderWidth: 0,
-    color: colors.text,
+    color: headerColors.text,
     alignItems: 'center',
     justifyContent: 'center',
 
@@ -184,7 +185,7 @@ const styles = stylex.create({
     backgroundColor: 'transparent',
     borderWidth: 0,
     padding: spacing.sm,
-    color: colors.text,
+    color: headerColors.text,
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
@@ -237,7 +238,7 @@ const styles = stylex.create({
     border: 'none',
     borderRadius: radii.none,
     backgroundColor: 'transparent',
-    color: colors.text,
+    color: headerColors.text,
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
@@ -295,8 +296,6 @@ const styles = stylex.create({
 
   // Sidebar
 
-
-
   sidebar: {
     width: DIMS.sidebarWidth,
     flexShrink: 0,
@@ -312,12 +311,12 @@ const styles = stylex.create({
     bottom: 0,
     height: `calc(100dvh - ${DIMS.headerHeight}px)`,
 
-    // Scroll only when sidebar content exceeds available height
     overflowY: 'auto',
     overflowX: 'hidden',
     overscrollBehavior: 'contain',
 
     zIndex: 20,
+    transition: 'width 0.2s ease',
 
     '@media (max-width: 768px)': {
       position: 'fixed',
@@ -325,6 +324,7 @@ const styles = stylex.create({
       left: 0,
       bottom: 0,
       height: `calc(100dvh - ${DIMS.headerHeight}px)`,
+      width: DIMS.sidebarWidth,
       zIndex: 40,
       transform: 'translateX(-100%)',
       transition: 'transform 0.2s ease',
@@ -332,11 +332,45 @@ const styles = stylex.create({
     },
   },
 
+  sidebarCollapsed: {
+    width: DIMS.sidebarCollapsedWidth,
 
+    '@media (max-width: 768px)': {
+      width: DIMS.sidebarWidth,
+    },
+  },
 
   sidebarOpen: {
     '@media (max-width: 768px)': {
       transform: 'translateX(0)',
+    },
+  },
+
+  sidebarInner: {
+    width: '100%',
+  },
+
+  sidebarToggle: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    height: 40,
+    marginBottom: spacing.md,
+    padding: spacing.sm,
+    border: 0,
+    backgroundColor: 'transparent',
+    color: colors.text,
+    cursor: 'pointer',
+
+    ':hover': {
+      backgroundColor: colors.surfaceHover,
+      color: colors.primary,
+    },
+
+    ':focus-visible': {
+      outline: `2px solid ${colors.primary}`,
+      outlineOffset: -2,
     },
   },
 
@@ -345,6 +379,7 @@ const styles = stylex.create({
     flexDirection: 'column',
     gap: spacing.xs / 2,
     marginBottom: spacing.lg,
+    width: '100%',
   },
 
   groupLabel: {
@@ -361,15 +396,24 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     gap: spacing.sm,
+    width: '100%',
+    boxSizing: 'border-box',
     padding: spacing.sm,
     borderLeft: '3px solid transparent',
     color: colors.text,
     textDecoration: 'none',
     fontSize: 15,
     cursor: 'pointer',
+    whiteSpace: 'nowrap',
 
     ':hover': {
       backgroundColor: colors.surfaceHover,
+      color: colors.primary,
+    },
+
+    ':focus-visible': {
+      outline: `2px solid ${colors.primary}`,
+      outlineOffset: -2,
     },
   },
 
@@ -380,8 +424,18 @@ const styles = stylex.create({
     fontWeight: 'bold',
   },
 
-  // Main content
+  navItemCollapsed: {
+    justifyContent: 'center',
+    paddingInline: 0,
+    borderLeftWidth: 3,
+  },
 
+  navLabel: {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+
+  // Main content
 
   main: {
     flex: 1,
@@ -390,12 +444,20 @@ const styles = stylex.create({
     padding: 0,
     backgroundColor: colors.bg,
     color: colors.text,
+    transition: 'margin-left 0.2s ease',
 
     '@media (max-width: 768px)': {
       marginLeft: 0,
     },
   },
 
+  mainCollapsed: {
+    marginLeft: DIMS.sidebarCollapsedWidth,
+
+    '@media (max-width: 768px)': {
+      marginLeft: 0,
+    },
+  },
 
   // Footer
 
@@ -406,7 +468,6 @@ const styles = stylex.create({
     alignItems: 'center',
     columnGap: spacing.xl,
     rowGap: spacing.sm,
-    padding: `${spacing.md}px ${spacing.lg}px`,
     backgroundColor: colors.bgAlt,
     borderTop: `1px solid ${colors.border}`,
     fontSize: fontSizes.body,
@@ -436,6 +497,7 @@ function NavItem(props: {
   to?: string;
   href?: string;
   active?: boolean;
+  collapsed?: boolean;
   onNavigate: () => void;
 }) {
   const {
@@ -444,18 +506,26 @@ function NavItem(props: {
     to,
     href,
     active,
+    collapsed,
     onNavigate,
   } = props;
 
   const sx = stylex.props(
     styles.navItem,
     active && styles.navItemActive,
+    collapsed && styles.navItemCollapsed,
   );
+
+  const label = String(children);
 
   const inner = (
     <>
       <Icon size={18} />
-      {children}
+      {!collapsed && (
+        <span {...stylex.props(styles.navLabel)}>
+          {children}
+        </span>
+      )}
     </>
   );
 
@@ -465,6 +535,8 @@ function NavItem(props: {
         to={to}
         {...sx}
         aria-current={active ? 'page' : undefined}
+        aria-label={collapsed ? label : undefined}
+        title={collapsed ? label : undefined}
         onClick={onNavigate}
       >
         {inner}
@@ -478,6 +550,8 @@ function NavItem(props: {
       target="_blank"
       rel="noreferrer noopener"
       {...sx}
+      aria-label={collapsed ? label : undefined}
+      title={collapsed ? label : undefined}
     >
       {inner}
     </a>
@@ -534,6 +608,7 @@ export function Layout({
 
   const [dark, setDark] = useDarkMode();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [query, setQuery] = useState('');
 
   const closeSidebar = () => setSidebarOpen(false);
@@ -559,7 +634,6 @@ export function Layout({
     );
   }
 
-  // Apply the selected theme to the entire layout.
   const theme = dark ? themes.dark : themes.light;
 
   return (
@@ -576,14 +650,14 @@ export function Layout({
 
         <div {...stylex.props(styles.headerLeft)}>
 
+          {/* Mobile sidebar toggle */}
+
           <button
             type="button"
             aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
             aria-expanded={sidebarOpen}
             onClick={() => setSidebarOpen((o) => !o)}
-            {...stylex.props(styles.iconButton)}
-            {...stylex.props(styles.burger)}
-            
+            {...stylex.props(styles.iconButton, styles.burger)}
           >
             {sidebarOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
@@ -741,99 +815,123 @@ export function Layout({
 
         {/* Sidebar */}
 
-        {sidebarOpen && (
-          <button
-          type="button"
-          aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
-          aria-expanded={sidebarOpen}
-          onClick={() => setSidebarOpen((open) => !open)}
-          {...stylex.props(styles.iconButton)}
-        >
-          {sidebarOpen ? <X size={22} /> : <Menu size={22} />}
-        </button>
-        )}
-
-        {/* Sidebar */}
-
         <aside
           {...stylex.props(
             styles.sidebar,
-            sidebarOpen && styles.sidebarOpen
+            sidebarCollapsed && styles.sidebarCollapsed,
+            sidebarOpen && styles.sidebarOpen,
           )}
         >
 
-          <nav aria-label="Main">
+          <div {...stylex.props(styles.sidebarInner)}>
 
-            <div {...stylex.props(styles.group)}>
+            {/* Desktop collapse toggle */}
 
-              <NavItem
-                to="/blog"
-                icon={BookOpen}
-                onNavigate={closeSidebar}
-              >
-                {t('navigation.blog')}
-              </NavItem>
+            <button
+              type="button"
+              aria-label={
+                sidebarCollapsed
+                  ? 'Expand sidebar'
+                  : 'Collapse sidebar'
+              }
+              aria-expanded={!sidebarCollapsed}
+              onClick={() => {
+                setSidebarCollapsed((collapsed) => !collapsed);
+              }}
+              {...stylex.props(styles.sidebarToggle)}
+            >
+              {sidebarCollapsed
+                ? <Menu size={22} />
+                : <X size={22} />}
+            </button>
 
-              <NavItem
-                href={DONATE_URL}
-                icon={Heart}
-                onNavigate={closeSidebar}
-              >
-                {t('navigation.donate')}
-              </NavItem>
+            <nav aria-label="Main">
 
-              <NavItem
-                href={CHAT_URL}
-                icon={MessageCircle}
-                onNavigate={closeSidebar}
-              >
-                {t('navigation.chat')}
-              </NavItem>
+              <div {...stylex.props(styles.group)}>
 
-            </div>
+                <NavItem
+                  to="/blog"
+                  icon={BookOpen}
+                  collapsed={sidebarCollapsed}
+                  onNavigate={closeSidebar}
+                >
+                  {t('navigation.blog')}
+                </NavItem>
 
-            {game && (
-              <>
-                <div {...stylex.props(styles.group)}>
-                  <NavItem
-                    to={luckyDipTo}
-                    icon={Dice5}
-                    onNavigate={closeSidebar}
-                  >
-                    Lucky dip
-                  </NavItem>
-                </div>
+                <NavItem
+                  href={DONATE_URL}
+                  icon={Heart}
+                  collapsed={sidebarCollapsed}
+                  onNavigate={closeSidebar}
+                >
+                  {t('navigation.donate')}
+                </NavItem>
 
-                {categories.length > 0 && (
+                <NavItem
+                  href={CHAT_URL}
+                  icon={MessageCircle}
+                  collapsed={sidebarCollapsed}
+                  onNavigate={closeSidebar}
+                >
+                  {t('navigation.chat')}
+                </NavItem>
+
+              </div>
+
+              {game && (
+                <>
                   <div {...stylex.props(styles.group)}>
 
-                    <h2 {...stylex.props(styles.groupLabel)}>
-                      Categories
-                    </h2>
-
-                    {categories.map((c) => (
-                      <NavItem
-                        key={c.id}
-                        to={c.to}
-                        icon={Layers}
-                        active={c.id === currentCategory?.id}
-                        onNavigate={closeSidebar}
-                      >
-                        {c.name}
-                      </NavItem>
-                    ))}
+                    <NavItem
+                      to={luckyDipTo}
+                      icon={Dice5}
+                      collapsed={sidebarCollapsed}
+                      onNavigate={closeSidebar}
+                    >
+                      Lucky dip
+                    </NavItem>
 
                   </div>
-                )}
-              </>
-            )}
 
-          </nav>
+                  {categories.length > 0 && (
+                    <div {...stylex.props(styles.group)}>
+
+                      {!sidebarCollapsed && (
+                        <h2 {...stylex.props(styles.groupLabel)}>
+                          Categories
+                        </h2>
+                      )}
+
+                      {categories.map((c) => (
+                        <NavItem
+                          key={c.id}
+                          to={c.to}
+                          icon={Layers}
+                          collapsed={sidebarCollapsed}
+                          active={c.id === currentCategory?.id}
+                          onNavigate={closeSidebar}
+                        >
+                          {c.name}
+                        </NavItem>
+                      ))}
+
+                    </div>
+                  )}
+                </>
+              )}
+
+            </nav>
+          </div>
         </aside>
 
         {/* Page content */}
 
-        <main {...stylex.props(styles.main)}>
+        <main
+          {...stylex.props(
+            styles.main,
+            sidebarCollapsed && styles.mainCollapsed,
+          )}
+        >
           <Outlet />
         </main>
 

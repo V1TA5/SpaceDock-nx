@@ -1,3 +1,4 @@
+import { API_BASE } from '../utils/api';
 import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
@@ -6,6 +7,14 @@ import { ItemCard } from '../components/ItemCard';
 import { FeaturedSlideshow } from '../components/FeaturedSlideshow';
 import { ContentState } from '../components/states/ContentState';
 import { useTranslation } from 'react-i18next';
+
+const CDN_DOMAIN = import.meta.env.VITE_CDN_DOMAIN || 'localhost:5080';
+
+function getAbsoluteUrl(path?: string) {
+  if (!path) return undefined;
+  if (path.startsWith('http://') || path.startsWith('https://')) return path;
+  return `http://${CDN_DOMAIN}/${path}`;
+}
 
 const styles = stylex.create({
   container: { padding: 24 },
@@ -28,6 +37,7 @@ const styles = stylex.create({
     fontSize: 32,
     fontWeight: 700,
     color: colors.text,
+
     marginBottom: 16,
   },
   gameDescription: {
@@ -205,7 +215,7 @@ export function GameDetail() {
   const [slideshowIndex, setSlideshowIndex] = useState(0);
 
   useEffect(() => {
-    fetch('/api/game/all')
+    fetch(`${API_BASE}/game/all`)
       .then(res => res.json())
       .then(games => {
         const found = games.find((g: Game) => g.short === gameshort);
@@ -218,9 +228,9 @@ export function GameDetail() {
   const loadFeatured = async (gameId: number) => {
     setFeaturedLoading(true);
     try {
-      const res = await fetch(`/api/game/${gameId}/general/browse/featured`);
+      const res = await fetch(`${API_BASE}/game/${gameId}/general/browse/featured`);
       const data = await res.json();
-      setFeaturedMods(data.result || []);
+      setFeaturedMods(Array.isArray(data) ? data : (data.result || []));
     } catch {
       setFeaturedMods([]);
     }
@@ -230,9 +240,9 @@ export function GameDetail() {
   const loadNew = async (gameId: number) => {
     setNewLoading(true);
     try {
-      const res = await fetch(`/api/game/${gameId}/general/browse/new`);
+      const res = await fetch(`${API_BASE}/game/${gameId}/general/browse/new`);
       const data = await res.json();
-      setNewMods(data.result || []);
+      setNewMods(Array.isArray(data) ? data : (data.result || []));
     } catch {
       setNewMods([]);
     }
@@ -242,9 +252,9 @@ export function GameDetail() {
   const loadTop = async (gameId: number) => {
     setTopLoading(true);
     try {
-      const res = await fetch(`/api/game/${gameId}/general/browse/top`);
+      const res = await fetch(`${API_BASE}/game/${gameId}/general/browse/top`);
       const data = await res.json();
-      setTopMods(data.result || []);
+      setTopMods(Array.isArray(data) ? data : (data.result || []));
     } catch {
       setTopMods([]);
     }
@@ -290,47 +300,12 @@ export function GameDetail() {
       }
     }
   };
-  const featuredItems = [
-    {
-      id: '1',
-      name: 'SpaceDock',
-      modifier: 'Alex',
-      description: 'Discover something extraordinary.',
-      image: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=1600',
-      href: '/spacedock',
-    },
-    {
-      id: '2',
-      name: 'Deep Universe',
-      modifier: 'Sarah',
-      description: 'Explore the unknown.',
-      image: 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=1600',
-      href: '/universe',
-    },
-    {
-      id: '3',
-      name: 'Beyond Earth',
-      modifier: 'James',
-      description: 'A new perspective on our world.',
-      image: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=1600',
-      href: '/earth',
-    },
-    {
-      id: '4',
-      name: 'Into The Future',
-      modifier: 'Alex',
-      description: 'Technology meets imagination.',
-      image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=1600',
-      href: '/future',
-    },
-  ];
-
-  const featuredItems2 = featuredMods.map(mod => ({
+  const featuredItems = featuredMods.map(mod => ({
     id: String(mod.id),
     name: mod.name,
-    modifier: mod.author,
+    modifier: mod.author || 'Unknown',
     description: mod.short_description,
-    image: mod.background || '/static/default_game.png',
+    image: getAbsoluteUrl(mod.background) || '/static/default_game.png',
     href: mod.url,
   }));
 
@@ -340,7 +315,7 @@ export function GameDetail() {
       {/* Game Header */}
       <div {...stylex.props(styles.header)}>
         <img
-          src={game.logo || '/static/default_game.png'}
+          src={`/static/${game.thumbnail}` || '/static/default_game.png'}
           alt={game.name}
           {...stylex.props(styles.gameLogo)}
         />
@@ -366,15 +341,15 @@ export function GameDetail() {
         </div>
       </div>
 
-      <div {...stylex.props(styles.container)}>
+
         <FeaturedSlideshow
           items={featuredItems}
           autoPlay
           interval={6000}
-          showDots
-          showArrows
+          showDots={false}
+          showArrows={false}
         />
-      </div>
+
 
       <div {...stylex.props(styles.container)}>
         {/* Tabs */}
@@ -420,7 +395,7 @@ export function GameDetail() {
                   <ItemCard
                     key={mod.id}
                     to={mod.url}
-                    image={mod.background || undefined}
+                    image={getAbsoluteUrl(mod.background)}
                     title={mod.name}
                     version={latestVersion?.friendly_version}
                     gameVersion={latestVersion?.game_version}
@@ -462,7 +437,7 @@ export function GameDetail() {
                   <ItemCard
                     key={mod.id}
                     to={mod.url}
-                    image={mod.background || undefined}
+                    image={getAbsoluteUrl(mod.background)}
                     title={mod.name}
                     version={latestVersion?.friendly_version}
                     gameVersion={latestVersion?.game_version}

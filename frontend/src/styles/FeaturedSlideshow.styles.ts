@@ -9,10 +9,7 @@ import {
 } from './tokens.stylex';
 
 export const styles = stylex.create({
-  // ==========================================
   // Main slideshow container
-  // ==========================================
-
   root: {
     position: 'relative',
     display: 'flex',
@@ -31,12 +28,7 @@ export const styles = stylex.create({
     },
   },
 
-  // ==========================================
   // Right-side image
-  // Strict 16:9 aspect ratio
-  // Height determines width on desktop
-  // ==========================================
-
   imageContainer: {
     position: 'relative',
     flex: '0 0 auto',
@@ -46,6 +38,9 @@ export const styles = stylex.create({
     aspectRatio: '16 / 9',
     overflow: 'hidden',
     zIndex: 0,
+    border: 'none',
+    outline: 'none',
+    boxShadow: 'none',
 
     '@media (max-width: 760px)': {
       order: 1,
@@ -55,10 +50,7 @@ export const styles = stylex.create({
     },
   },
 
-  // ==========================================
   // Main slide images
-  // ==========================================
-
   slideImage: {
     position: 'absolute',
     inset: 0,
@@ -69,44 +61,39 @@ export const styles = stylex.create({
     objectPosition: 'center',
     opacity: 0,
     transition: 'opacity 700ms ease',
+    border: 'none',
+    outline: 'none',
+    boxShadow: 'none',
   },
 
   slideImageActive: {
     opacity: 1,
   },
 
-  // ==========================================
   // Image fade
-  // Starts at image's left edge
-  // Extends 10% into image
-  // ==========================================
+  imageFade: {
+    position: 'absolute',
+    zIndex: 2,
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: '20%',
+    pointerEvents: 'none',
 
-imageFade: {
-  position: 'absolute',
-  zIndex: 2,
-  top: 0,
-  bottom: 0,
-  left: 0,
-  width: '20%',
-  pointerEvents: 'none',
+    backgroundImage: `
+      linear-gradient(
+        to right,
+        ${colors.bgIntense} 0%,
+        transparent 100%
+      )
+    `,
 
-  backgroundImage: `
-    linear-gradient(
-      to right,
-      ${colors.bgIntense} 0%,
-      transparent 100%
-    )
-  `,
-
-  '@media (max-width: 760px)': {
-    display: 'none',
+    '@media (max-width: 760px)': {
+      display: 'none',
+    },
   },
-},
 
-  // ==========================================
   // Main clickable slide area
-  // ==========================================
-
   slideLink: {
     position: 'absolute',
     inset: 0,
@@ -122,10 +109,7 @@ imageFade: {
     },
   },
 
-  // ==========================================
   // Left-side content
-  // ==========================================
-
   content: {
     position: 'relative',
     zIndex: 3,
@@ -147,10 +131,7 @@ imageFade: {
     },
   },
 
-  // ==========================================
   // Modifier / eyebrow
-  // ==========================================
-
   eyebrow: {
     marginBottom: spacing.sm,
     fontFamily: fonts.body,
@@ -160,10 +141,7 @@ imageFade: {
     letterSpacing: '0.04em',
   },
 
-  // ==========================================
   // Main name
-  // ==========================================
-
   title: {
     margin: 0,
     fontFamily: fonts.heading,
@@ -178,10 +156,7 @@ imageFade: {
     },
   },
 
-  // ==========================================
   // Description
-  // ==========================================
-
   description: {
     marginTop: spacing.sm,
     marginBottom: 0,
@@ -192,10 +167,7 @@ imageFade: {
     color: colors.textSecondary,
   },
 
-  // ==========================================
   // Thumbnail navigation
-  // ==========================================
-
   previews: {
     display: 'flex',
     alignItems: 'flex-start',
@@ -205,6 +177,9 @@ imageFade: {
     position: 'relative',
     zIndex: 5,
     pointerEvents: 'auto',
+    border: 'none',
+    outline: 'none',
+    boxShadow: 'none',
 
     '@media (max-width: 640px)': {
       marginTop: spacing.md,
@@ -212,10 +187,7 @@ imageFade: {
     },
   },
 
-  // ==========================================
   // Thumbnail buttons
-  // ==========================================
-
   previewButton: {
     position: 'relative',
     display: 'flex',
@@ -225,7 +197,7 @@ imageFade: {
     width: '76px',
     padding: 0,
     margin: 0,
-    border: 0,
+    border: 'none',
     outline: 'none',
     boxShadow: 'none',
     borderRadius: 0,
@@ -233,11 +205,6 @@ imageFade: {
     appearance: 'none',
     WebkitAppearance: 'none',
     cursor: 'pointer',
-
-    ':focus': {
-      outline: 'none',
-      boxShadow: 'none',
-    },
 
     ':focus-visible': {
       outline: `2px solid ${colors.primary}`,
@@ -249,16 +216,13 @@ imageFade: {
     },
   },
 
-  // ==========================================
   // Thumbnail images
-  // ==========================================
-
   previewImage: {
     display: 'block',
     width: '100%',
     aspectRatio: '16 / 9',
     objectFit: 'cover',
-    border: 0,
+    border: 'none',
     borderRadius: 0,
     outline: 'none',
     boxShadow: 'none',
@@ -270,10 +234,7 @@ imageFade: {
     opacity: 1,
   },
 
-  // ==========================================
   // Active thumbnail indicator
-  // ==========================================
-
   previewIndicator: {
     display: 'block',
     width: '100%',
@@ -285,5 +246,93 @@ imageFade: {
 
   previewIndicatorActive: {
     backgroundColor: colors.primary,
+  },
+
+  // Dot indicators
+  dots: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+    position: 'relative',
+    zIndex: 5,
+    pointerEvents: 'auto',
+  },
+
+  dot: {
+    width: '8px',
+    height: '8px',
+    borderRadius: '50%',
+    border: 0,
+    padding: 0,
+    margin: 0,
+    backgroundColor: colors.border,
+    cursor: 'pointer',
+    transition: 'background-color 250ms ease',
+  },
+
+  dotActive: {
+    backgroundColor: colors.primary,
+  },
+
+  // Navigation arrows
+  prevButton: {
+    position: 'absolute',
+    left: '4px',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    width: '32px',
+    height: '32px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    border: 0,
+    padding: 0,
+    margin: 0,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    color: colors.text,
+    cursor: 'pointer',
+    zIndex: 4,
+    borderRadius: '50%',
+    transition: 'background-color 250ms ease',
+
+    ':hover': {
+      backgroundColor: 'rgba(0,0,0,0.7)',
+    },
+
+    ':focus-visible': {
+      outline: `2px solid ${colors.primary}`,
+      outlineOffset: '3px',
+    },
+  },
+
+  nextButton: {
+    position: 'absolute',
+    right: '4px',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    width: '32px',
+    height: '32px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    border: 0,
+    padding: 0,
+    margin: 0,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    color: colors.text,
+    cursor: 'pointer',
+    zIndex: 4,
+    borderRadius: '50%',
+    transition: 'background-color 250ms ease',
+
+    ':hover': {
+      backgroundColor: 'rgba(0,0,0,0.7)',
+    },
+
+    ':focus-visible': {
+      outline: `2px solid ${colors.primary}`,
+      outlineOffset: '3px',
+    },
   },
 });

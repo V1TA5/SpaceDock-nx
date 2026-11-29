@@ -19,6 +19,10 @@ RUN npm ci
 COPY . .
 
 # Build production frontend
+ARG API_URL=localhost:9998
+ARG FRONTEND_URL=localhost:5080
+ENV VITE_API_URL=${API_URL}
+ENV VITE_FRONTEND_URL=${FRONTEND_URL}
 RUN npm run build
 
 

@@ -1,3 +1,4 @@
+import { API_BASE } from '../utils/api';
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
@@ -79,7 +80,7 @@ export function Profile() {
     setError(null);
     setProfile(null);
 
-    fetch(`/api/user/${username}`)
+    fetch(`${API_BASE}/user/${username}`)
       .then(async (res) => {
         if (!res.ok) {
           const data = await res.json();

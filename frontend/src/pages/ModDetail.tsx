@@ -1,3 +1,4 @@
+import { API_BASE } from '../utils/api';
 import { useParams, Link } from 'react-router';
 import { useState, useEffect } from 'react';
 import * as stylex from '@stylexjs/stylex';
@@ -78,7 +79,7 @@ export function ModDetail() {
     const fetchMod = async () => {
       try {
         setLoading(true);
-        const response = await fetch(`/api/mod/${mod_id}`);
+        const response = await fetch(`${API_BASE}/mod/${mod_id}`);
         if (!response.ok) {
           throw new Error(`Failed to fetch mod: ${response.status}`);
         }

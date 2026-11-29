@@ -15,6 +15,8 @@ def get_env_var_or_config(section: str, key: str) -> Optional[str]:
     env_var = os.getenv(key.upper().replace('-', '_'))
     return env_var if env_var else config.get(section, key, fallback=None) # type: ignore
 
+env = os.getenv('ENV', 'dev')
+
 
 def _cfg(k: str) -> Optional[str]:
     return get_env_var_or_config(env, k)

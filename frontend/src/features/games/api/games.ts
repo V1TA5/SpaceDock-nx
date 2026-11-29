@@ -1,3 +1,4 @@
+import { API_BASE } from '../../../utils/api';
 import { useQuery } from '@tanstack/react-query';
 
 interface Game {
@@ -16,7 +17,7 @@ export function useGames() {
     queryKey: [GAME_QUERY_KEY],
     queryFn: async () => {
       console.log('Fetching games...');
-      const response = await fetch('/api/game/all');
+      const response = await fetch(`${API_BASE}/game/all`);
       console.log('API response status:', response.status);
       if (!response.ok) {
         const data = await response.json();

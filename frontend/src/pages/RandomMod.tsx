@@ -1,3 +1,4 @@
+import { API_BASE } from '../utils/api';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
@@ -22,7 +23,7 @@ export function RandomMod() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/mods/random')
+    fetch(`${API_BASE}/mods/random`)
       .then(res => {
         if (res.redirected) {
           const url = new URL(res.url);

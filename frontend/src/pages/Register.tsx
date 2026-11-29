@@ -1,3 +1,4 @@
+import { API_BASE } from '../utils/api';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
@@ -78,7 +79,7 @@ export function Register() {
       if (password !== confirmPassword) {
         throw new Error('Passwords do not match');
       }
-      const response = await fetch('/api/auth/register', {
+      const response = await fetch(`${API_BASE}/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, email, password }),

@@ -1,3 +1,4 @@
+import { API_BASE } from '../utils/api';
 import { useState } from 'react';
 import { useLocation } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
@@ -76,7 +77,7 @@ export function ResetPassword() {
     }
     setLoading(true);
     try {
-      const response = await fetch('/api/auth/reset', {
+      const response = await fetch(`${API_BASE}/auth/reset`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, password }),

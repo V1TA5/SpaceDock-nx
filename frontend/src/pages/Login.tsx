@@ -1,3 +1,4 @@
+import { API_BASE } from '../utils/api';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
@@ -74,7 +75,7 @@ export function Login() {
     setError('');
     setLoading(true);
     try {
-      const response = await fetch('/api/auth/login', {
+      const response = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password }),

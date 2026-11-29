@@ -22,6 +22,7 @@ spacedock-db.bak
 !logging.ini
 !alembic.ini
 !config.ini
+!generate_config.py
 !Dockerfile
 
 node_modules

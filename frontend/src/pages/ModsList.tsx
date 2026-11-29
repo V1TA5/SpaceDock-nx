@@ -1,3 +1,4 @@
+import { API_BASE } from '../utils/api';
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
@@ -73,7 +74,7 @@ export function ModsList() {
   useEffect(() => {
     const fetchGame = async () => {
       try {
-        const response = await fetch('/api/game/all');
+        const response = await fetch(`${API_BASE}/game/all`);
         if (!response.ok) {
           throw new Error('Failed to fetch games');
         }
@@ -94,7 +95,7 @@ export function ModsList() {
     const fetchMods = async () => {
       try {
         setLoading(true);
-        const response = await fetch(`/api/game/${game.id}/${modcategory || 'general'}/browse/${sortParam}`);
+        const response = await fetch(`${API_BASE}/game/${game.id}/${modcategory || 'general'}/browse/${sortParam}`);
         if (!response.ok) {
           throw new Error(`Failed to fetch mods: ${response.status}`);
         }

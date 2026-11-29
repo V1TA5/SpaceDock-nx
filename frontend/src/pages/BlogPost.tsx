@@ -1,3 +1,4 @@
+import { API_BASE } from '../utils/api';
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router';
 import { format } from 'date-fns';
@@ -58,7 +59,7 @@ export function BlogPost() {
     const fetchPost = async () => {
       try {
         setLoading(true);
-        const response = await fetch(`/api/blog/${id}`);
+        const response = await fetch(`${API_BASE}/blog/${id}`);
         if (!response.ok) {
           throw new Error(`Failed to fetch post: ${response.status}`);
         }

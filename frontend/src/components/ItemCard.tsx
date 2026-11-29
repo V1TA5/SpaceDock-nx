@@ -8,11 +8,10 @@ const styles = stylex.create({
   card: {
     flex: '1 1 9cm',
     maxWidth: '9cm',
-    borderRadius: radii.sm,
+    borderRadius: radii.none,
     overflow: 'hidden',
     borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: '#d0d0d0',
+    border: `1px solid ${colors.cardBorder}`,
     backgroundColor: colors.bgAlt,
     textDecoration: 'none',
     color: 'inherit',
@@ -40,7 +39,7 @@ const styles = stylex.create({
     color: '#fff',
     padding: `${spacing.xs} ${spacing.sm}`,
     fontSize: 12,
-    borderRadius: radii.xs,
+    borderRadius: radii.none,
     fontFamily: fonts.body,
   },
   info: {

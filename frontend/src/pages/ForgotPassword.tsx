@@ -1,3 +1,4 @@
+import { API_BASE } from '../utils/api';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
@@ -78,7 +79,7 @@ export function ForgotPassword() {
     setError('');
     setLoading(true);
     try {
-      const response = await fetch('/api/auth/forgot', {
+      const response = await fetch(`${API_BASE}/auth/forgot`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),

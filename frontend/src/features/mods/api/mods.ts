@@ -1,3 +1,4 @@
+import { API_BASE } from '../../../utils/api';
 import { useQuery } from '@tanstack/react-query';
 
 export interface ModResult {
@@ -18,7 +19,7 @@ export function useRandomMod() {
   return useQuery<ModResult, Error>({
     queryKey: [RANDOM_MOD_QUERY_KEY],
     queryFn: async () => {
-      const response = await fetch('/api/mods/random');
+      const response = await fetch(`${API_BASE}/mods/random`);
       if (!response.ok) {
         const data = await response.json();
         throw new Error(data.detail || 'Failed to fetch random mod');
@@ -35,7 +36,7 @@ export function useSearch(q: string) {
     queryKey: [SEARCH_QUERY_KEY, q],
     queryFn: async () => {
       if (!q) return { mods: [], games: [] };
-      const response = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+      const response = await fetch(`${API_BASE}/search?q=${encodeURIComponent(q)}`);
       if (!response.ok) {
         const data = await response.json();
         throw new Error(data.detail || 'Failed to search');

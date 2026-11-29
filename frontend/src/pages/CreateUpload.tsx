@@ -1,3 +1,4 @@
+import { API_BASE } from '../utils/api';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
@@ -146,7 +147,7 @@ export function CreateUpload() {
       formData.append('has_ml', hasML.toString());
       formData.append('file', file);
 
-      const response = await fetch('/api/upload', {
+      const response = await fetch(`${API_BASE}/upload`, {
         method: 'POST',
         body: formData,
       });

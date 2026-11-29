@@ -1,3 +1,4 @@
+import { API_BASE } from '../utils/api';
 import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { Link } from 'react-router';
@@ -52,7 +53,7 @@ export function BlogIndex() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/blog')
+    fetch(`${API_BASE}/blog`)
       .then(res => res.json())
       .then(data => {
         setPosts(Array.isArray(data) ? data : []);
