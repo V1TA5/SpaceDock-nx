@@ -1,6 +1,5 @@
-import { API_BASE } from '../utils/api';
+import { useMod } from '../features/mods/api/mod';
 import { useParams, Link } from 'react-router';
-import { useState, useEffect } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import { colors, fonts } from '../styles/tokens.stylex';
 import { ContentState } from '../components/states/ContentState';
@@ -71,39 +70,10 @@ interface ModData {
 
 export function ModDetail() {
   const { gameshort, mod_id } = useParams();
-  const [mod, setMod] = useState<ModData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: mod, isLoading, error } = useMod(mod_id || '');
 
-  useEffect(() => {
-    const fetchMod = async () => {
-      try {
-        setLoading(true);
-        const response = await fetch(`${API_BASE}/mod/${mod_id}`);
-        if (!response.ok) {
-          throw new Error(`Failed to fetch mod: ${response.status}`);
-        }
-        const data = await response.json();
-        setMod({
-          name: data.name,
-          author: data.author,
-          game: data.game,
-          description: data.description || 'No description available.',
-          changelog: data.changelog || 'No changelog available.',
-        });
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load mod');
-      } finally {
-        setLoading(false);
-      }
-    };
 
-    if (mod_id) {
-      fetchMod();
-    }
-  }, [mod_id]);
-
-  if (loading) {
+  if (isLoading) {
     return (
       <ContentState
         state="loading"

@@ -1,5 +1,4 @@
-import { API_BASE } from '../utils/api';
-import { useState, useEffect } from 'react';
+import { useBlogPost } from '../features/blog/api/blog';
 import { useParams, Link } from 'react-router';
 import { format } from 'date-fns';
 import * as stylex from '@stylexjs/stylex';
@@ -51,39 +50,10 @@ interface BlogPost {
 
 export function BlogPost() {
   const { id } = useParams();
-  const [post, setPost] = useState<BlogPost | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: post, isLoading, error } = useBlogPost(id || '');
 
-  useEffect(() => {
-    const fetchPost = async () => {
-      try {
-        setLoading(true);
-        const response = await fetch(`${API_BASE}/blog/${id}`);
-        if (!response.ok) {
-          throw new Error(`Failed to fetch post: ${response.status}`);
-        }
-        const data = await response.json();
-        setPost({
-          title: data.title,
-          author: data.author,
-          date: data.date,
-          content: data.content,
-          tags: data.tags || [],
-        });
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load post');
-      } finally {
-        setLoading(false);
-      }
-    };
 
-    if (id) {
-      fetchPost();
-    }
-  }, [id]);
-
-  if (loading) {
+  if (isLoading) {
     return (
       <ContentState
         state="loading"

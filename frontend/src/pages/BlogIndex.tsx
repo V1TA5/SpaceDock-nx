@@ -1,5 +1,4 @@
-import { API_BASE } from '../utils/api';
-import { useState, useEffect } from 'react';
+import { useBlog } from '../features/blog/api/blog';
 import { format } from 'date-fns';
 import { Link } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
@@ -49,34 +48,20 @@ interface BlogPost {
 }
 
 export function BlogIndex() {
-  const [posts, setPosts] = useState<BlogPost[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch(`${API_BASE}/blog`)
-      .then(res => res.json())
-      .then(data => {
-        setPosts(Array.isArray(data) ? data : []);
-        setLoading(false);
-      })
-      .catch(() => {
-        setPosts([]);
-        setLoading(false);
-      });
-  }, []);
+  const { data: posts = [], isLoading, error } = useBlog();
 
   return (
     <div {...stylex.props(styles.container)}>
       <h1 {...stylex.props(styles.heading)}>Blog</h1>
 
       <ContentState
-        state={loading ? 'loading' : posts.length === 0 ? 'empty' : 'loaded'}
+        state={isLoading ? 'loading' : error ? 'error' : posts.length === 0 ? 'empty' : 'loaded'}
         contentName="blog posts"
-        loadingText="Loading blog posts..."
+        errorText={error?.message}
         emptyText="No blog posts yet."
       />
 
-      {!loading && posts.length > 0 && (
+      {!isLoading && posts.length > 0 && (
         <div {...stylex.props(styles.grid)}>
           {posts.map((post) => (
             <div key={post.id} {...stylex.props(styles.card)}>

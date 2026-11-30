@@ -2,15 +2,6 @@
   "name": "spacedock",
   "version": "1.0.0",
   "private": true,
-  "scripts": {
-    "build": "tailwindcss -i ./frontend/styles/input.css -o ./frontend/static/css/output.css --minify",
-    "watch": "tailwindcss -i ./frontend/styles/input.css -o ./frontend/static/css/output.css --watch",
-    "dev": "npm run watch"
-  },
-  "devDependencies": {
-    "@tailwindcss/cli": "^4.3.0",
-    "tailwindcss": "^4.3.3"
-  },
   "dependencies": {
     "@grafana/faro-web-sdk": "^2.14.0"
   }

@@ -1,5 +1,4 @@
-import { API_BASE } from '../utils/api';
-import { useState, useEffect } from 'react';
+import { useProfile } from '../features/users/api/users';
 import { useParams, Link } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
 import { colors, fonts } from '../styles/tokens.stylex';
@@ -70,35 +69,10 @@ interface Mod {
 
 export function Profile() {
   const { username } = useParams();
-  const [profile, setProfile] = useState<Record<string, unknown> | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: profile, isLoading, error } = useProfile(username || '');
 
-  useEffect(() => {
-    if (!username) return;
-    setLoading(true);
-    setError(null);
-    setProfile(null);
 
-    fetch(`${API_BASE}/user/${username}`)
-      .then(async (res) => {
-        if (!res.ok) {
-          const data = await res.json();
-          throw new Error(data.detail || 'User not found');
-        }
-        return res.json();
-      })
-      .then((data) => {
-        setProfile(data);
-        setLoading(false);
-      })
-      .catch((e) => {
-        setError(e.message);
-        setLoading(false);
-      });
-  }, [username]);
-
-  if (loading) {
+  if (isLoading) {
     return (
       <ContentState
         state="loading"

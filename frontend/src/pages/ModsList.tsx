@@ -1,5 +1,5 @@
-import { API_BASE } from '../utils/api';
-import { useEffect, useState } from 'react';
+import { useGames } from '../features/games/api/games';
+import { useModsList } from '../features/mods/api/modsList';
 import { useParams, Link } from 'react-router';
 import * as stylex from '@stylexjs/stylex';
 import { colors, fonts, spacing } from '../styles/tokens.stylex';
@@ -64,54 +64,13 @@ const styles = stylex.create({
 export function ModsList() {
   const { t } = useTranslation();
   const { gameshort, modcategory, sort } = useParams();
-  const [mods, setMods] = useState<Mod[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [game, setGame] = useState<Game | null>(null);
+  const { data: games = [] } = useGames();
+  const { data: mods = [], isLoading, error } = useModsList(gameshort || '', modcategory || '', sortParam);
   const sortLabel = sort === 'new' ? t('modsList.sort.new') : sort === 'top' ? t('modsList.sort.top') : sort === 'featured' ? t('modsList.sort.featured') : t('modsList.sort.all');
 
   const sortParam = sort || 'all';
-  useEffect(() => {
-    const fetchGame = async () => {
-      try {
-        const response = await fetch(`${API_BASE}/game/all`);
-        if (!response.ok) {
-          throw new Error('Failed to fetch games');
-        }
-        const games: Game[] = await response.json();
-        const found = games.find(g => g.short === gameshort);
-        setGame(found || games[0]);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load game');
-      }
-    };
 
-    fetchGame();
-  }, [gameshort]);
-
-  useEffect(() => {
-    if (!game) return;
-
-    const fetchMods = async () => {
-      try {
-        setLoading(true);
-        const response = await fetch(`${API_BASE}/game/${game.id}/${modcategory || 'general'}/browse/${sortParam}`);
-        if (!response.ok) {
-          throw new Error(`Failed to fetch mods: ${response.status}`);
-        }
-        const data = await response.json();
-        setMods(data.result || []);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load mods');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchMods();
-  }, [game, modcategory, sortParam]);
-
-  const state = loading ? 'loading' : error ? 'error' : mods.length === 0 ? 'empty' : 'loaded';
+  const state = isLoading ? 'loading' : error ? 'error' : mods.length === 0 ? 'empty' : 'loaded';
 
   if (state !== 'loaded') {
     return (
