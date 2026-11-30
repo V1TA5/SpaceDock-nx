@@ -65,7 +65,7 @@ export function Games() {
       <h1 {...stylex.props(styles.title)}>Games</h1>
       <div {...stylex.props(styles.grid)}>
         {games?.map((game) => (
-          <Link key={game.id} to={`/${game.short}`} {...stylex.props(styles.gameCard)}>
+          <Link key={game.id} to={`/game/${game.short}`} {...stylex.props(styles.gameCard)}>
             <div {...stylex.props(styles.gameName)}>{game.name}</div>
           </Link>
         ))}

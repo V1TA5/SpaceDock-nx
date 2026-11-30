@@ -1,13 +1,37 @@
-import { useGame, useGameFeaturedMods, useGameNewMods, useGamePopularMods } from '../features/games/api/game';
-import { Link, useParams } from 'react-router';
-import * as stylex from '@stylexjs/stylex';
-import { colors, fonts, spacing, radii } from '../styles/tokens.stylex';
-import { getMediaUrl, handleMediaError } from '../utils/media';
-import { ItemCard } from '../components/ItemCard';
 
+import {
+  useGame,
+  useGameFeaturedMods,
+  useGameNewMods,
+  useGamePopularMods,
+} from '../features/games/api/game';
+
+import { Link, useParams } from 'react-router';
+import { useState } from 'react';
+import * as stylex from '@stylexjs/stylex';
+
+import {
+  colors,
+  radii,
+} from '../styles/tokens.stylex';
+
+import {
+  getMediaUrl,
+  handleMediaError,
+} from '../utils/media';
+
+import { ItemCard } from '../components/ItemCard';
 import { FeaturedSlideshow } from '../components/FeaturedSlideshow';
 import { ContentState } from '../components/states/ContentState';
 import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
+import { API_BASE } from '../utils/api';
+
+interface GameCategory {
+  id: number;
+  name: string;
+  stub: string;
+}
 
 const styles = stylex.create({
   container: {
@@ -16,6 +40,7 @@ const styles = stylex.create({
 
   header: {
     display: 'flex',
+    flexWrap: 'wrap',
     gap: 24,
     marginBottom: 32,
     padding: 24,
@@ -32,6 +57,7 @@ const styles = stylex.create({
 
   gameInfo: {
     flex: 1,
+    minWidth: 0,
   },
 
   gameName: {
@@ -50,6 +76,7 @@ const styles = stylex.create({
 
   stats: {
     display: 'flex',
+    flexWrap: 'wrap',
     gap: 32,
   },
 
@@ -87,7 +114,6 @@ const styles = stylex.create({
     border: 'none',
     borderRadius: radii.sm,
     cursor: 'pointer',
-    transition: 'all 0.2s ease',
   },
 
   tabActive: {
@@ -125,40 +151,83 @@ const styles = stylex.create({
   },
 });
 
-interface Game {
-  id: number;
-  name: string;
-  short: string;
-  thumbnail?: string;
-  logo?: string;
-  description?: string;
-}
-
-interface FeaturedMod {
-  id: number;
-  name: string;
-  url: string;
-  author?: string;
-  short_description?: string;
-  background?: string;
-  category?: string;
-  versions?: Array<{
-    friendly_version?: string;
-    game_version?: string;
-  }>;
-}
-
 export function GameDetail() {
   const { t } = useTranslation();
   const { gameshort } = useParams();
 
-  const { data: game, isLoading: loading } = useGame(gameshort || '');
-  const { data: featuredMods = [] } = useGameFeaturedMods(gameshort || '');
-  const { data: newMods = [] } = useGameNewMods(gameshort || '');
-  const { data: topMods = [] } = useGamePopularMods(gameshort || '');
+  const [activeTab, setActiveTab] = useState('all');
 
+  const {
+    data: game,
+    isLoading: loading,
+    isError: gameError,
+  } = useGame(gameshort || '');
 
-  // Loading state
+  // Resolve the numeric database ID.
+  const gameId = game?.id;
+
+  // Fetch categories belonging to this game.
+  const {
+    data: categories = [],
+    isLoading: categoriesLoading,
+    isError: categoriesError,
+  } = useQuery<GameCategory[]>({
+    queryKey: ['gameCategories', gameId],
+    queryFn: async () => {
+      const response = await fetch(
+        `${API_BASE}/game/${gameId}/category/all`
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          `Failed to load categories: ${response.status}`
+        );
+      }
+
+      return response.json();
+    },
+    enabled: !!gameId,
+  });
+
+  // Use the actual enabled category.
+  const category =
+    categories.find(c => c.stub === 'general') ||
+    categories[0];
+
+  const categoryStub = category?.stub;
+
+  // Fetch mods only after resolving game ID and category.
+  const {
+    data: featuredMods = [],
+    isLoading: featuredLoading,
+    isError: featuredError,
+  } = useGameFeaturedMods(
+    gameId,
+    categoryStub
+  );
+
+  const {
+    data: newMods = [],
+    isLoading: newLoading,
+    isError: newError,
+  } = useGameNewMods(
+    gameId,
+    categoryStub
+  );
+
+  const {
+    data: topMods = [],
+    isLoading: topLoading,
+    isError: topError,
+  } = useGamePopularMods(
+    gameId,
+    categoryStub
+  );
+
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab);
+  };
+
   if (loading) {
     return (
       <ContentState
@@ -169,8 +238,7 @@ export function GameDetail() {
     );
   }
 
-  // Not found state
-  if (!game) {
+  if (gameError || !game) {
     return (
       <ContentState
         state="error"
@@ -180,17 +248,14 @@ export function GameDetail() {
     );
   }
 
-  // Tab handling
-  const handleTabChange = (tab: string) => {
-    setActiveTab(tab);
-  };
+  // Wait for categories before displaying the mod sections.
+  const categoryLoading = categoriesLoading;
 
-  // Featured slideshow items
-  const featuredItems = featuredMods.map((mod) => ({
+  const featuredItems = featuredMods.map(mod => ({
     id: String(mod.id),
     name: mod.name,
     modifier: mod.author || 'Unknown',
-    description: mod.short_description,
+    description: mod.short_description || '',
     image: getMediaUrl(mod.background),
     href: mod.url,
   }));
@@ -201,12 +266,14 @@ export function GameDetail() {
       {/* Game Header */}
       <div {...stylex.props(styles.header)}>
 
-        <img
-          src={getMediaUrl(game.thumbnail || game.logo)}
-          alt={game.name}
-          onError={handleMediaError}
-          {...stylex.props(styles.gameLogo)}
-        />
+        {game.thumbnail && (
+          <img
+            src={getMediaUrl(game.thumbnail)}
+            alt={game.name}
+            onError={handleMediaError}
+            {...stylex.props(styles.gameLogo)}
+          />
+        )}
 
         <div {...stylex.props(styles.gameInfo)}>
 
@@ -224,7 +291,7 @@ export function GameDetail() {
 
             <div {...stylex.props(styles.statItem)}>
               <span {...stylex.props(styles.statValue)}>
-                0
+                {newMods.length + topMods.length}
               </span>
               <span {...stylex.props(styles.statLabel)}>
                 {t('gameDetail.mods')}
@@ -254,152 +321,177 @@ export function GameDetail() {
       </div>
 
       {/* Featured Slideshow */}
-      <FeaturedSlideshow
-        items={featuredItems}
-        autoPlay
-        interval={6000}
-        showDots={false}
-        showArrows={false}
-      />
+      {featuredLoading || categoriesLoading ? (
+        <ContentState
+          state="loading"
+          contentName="featured mods"
+        />
+      ) : featuredError ? (
+        <ContentState
+          state="error"
+          contentName="featured mods"
+        />
+      ) : featuredItems.length > 0 ? (
+        <FeaturedSlideshow
+          items={featuredItems}
+          autoPlay
+          interval={6000}
+          showDots={false}
+          showArrows={false}
+        />
+      ) : null}
 
       {/* Tabs */}
-      <div {...stylex.props(styles.container)}>
+      <div {...stylex.props(styles.tabs)}>
 
-        <div {...stylex.props(styles.tabs)}>
+        {['all', 'mods'].map(tab => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => handleTabChange(tab)}
+            aria-pressed={activeTab === tab}
+            {...stylex.props(
+              styles.tab,
+              activeTab === tab && styles.tabActive
+            )}
+          >
+            {tab.charAt(0).toUpperCase() + tab.slice(1)}
+          </button>
+        ))}
 
-          {['all', 'mods'].map((tab) => (
-            <button
-              key={tab}
-              onClick={() => handleTabChange(tab)}
-              {...stylex.props(
-                styles.tab,
-                activeTab === tab && styles.tabActive
-              )}
-            >
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
-            </button>
-          ))}
-
-        </div>
       </div>
 
-      {/* New Mods */}
-      {(activeTab === 'all' || activeTab === 'mods') && (
-        <div {...stylex.props(styles.section)}>
-
-          <div {...stylex.props(styles.sectionHeader)}>
-
-            <h2 {...stylex.props(styles.sectionTitle)}>
-              {t('gameDetail.newMods')}
-            </h2>
-
-            <Link
-              to={`/${game.short}/general/browse/new`}
-              {...stylex.props(styles.sectionLink)}
-            >
-              {t('gameDetail.viewAll')}
-            </Link>
-
-          </div>
-
-          {newLoading ? (
-            <ContentState
-              state="loading"
-              contentName="new mods"
-              loadingText={t('gameDetail.loadingNew')}
-            />
-          ) : newMods.length === 0 ? (
-            <ContentState
-              state="empty"
-              contentName="new mods"
-              emptyText={t('gameDetail.noNew')}
-            />
-          ) : (
-            <div {...stylex.props(styles.modGrid)}>
-
-              {newMods.map((mod) => {
-                const latestVersion =
-                  mod.versions?.[0] || null;
-
-                return (
-                  <ItemCard
-                    key={mod.id}
-                    to={mod.url}
-                    image={getMediaUrl(mod.background)}
-                    title={mod.name}
-                    version={latestVersion?.friendly_version}
-                    gameVersion={latestVersion?.game_version}
-                    description={
-                      mod.short_description || undefined
-                    }
-                  />
-                );
-              })}
-
-            </div>
-          )}
-
-        </div>
+      {/* Category loading/error */}
+      {categoriesError && (
+        <ContentState
+          state="error"
+          contentName="game categories"
+        />
       )}
+
+      {!categoriesLoading && !categoriesError && !category && (
+        <ContentState
+          state="empty"
+          contentName="game categories"
+          emptyText="No enabled categories are available for this game."
+        />
+      )}
+
+      {/* New Mods */}
+      {(activeTab === 'all' || activeTab === 'mods') &&
+        !categoryLoading && category && (
+          <section {...stylex.props(styles.section)}>
+
+            <div {...stylex.props(styles.sectionHeader)}>
+              <h2 {...stylex.props(styles.sectionTitle)}>
+                {t('gameDetail.newMods')}
+              </h2>
+
+              <Link
+                to={`/${game.short}/${categoryStub}/browse/new`}
+                {...stylex.props(styles.sectionLink)}
+              >
+                {t('gameDetail.viewAll')}
+              </Link>
+            </div>
+
+            {newLoading ? (
+              <ContentState
+                state="loading"
+                contentName="new mods"
+                loadingText={t('gameDetail.loadingNew')}
+              />
+            ) : newError ? (
+              <ContentState
+                state="error"
+                contentName="new mods"
+              />
+            ) : newMods.length === 0 ? (
+              <ContentState
+                state="empty"
+                contentName="new mods"
+                emptyText={t('gameDetail.noNew')}
+              />
+            ) : (
+              <div {...stylex.props(styles.modGrid)}>
+                {newMods.map(mod => {
+                  const latestVersion = mod.versions?.[0] || null;
+
+                  return (
+                    <ItemCard
+                      key={mod.id}
+                      to={mod.url}
+                      image={getMediaUrl(mod.background)}
+                      title={mod.name}
+                      version={latestVersion?.friendly_version}
+                      gameVersion={latestVersion?.game_version}
+                      description={mod.short_description || undefined}
+                    />
+                  );
+                })}
+              </div>
+            )}
+
+          </section>
+        )}
 
       {/* Top Mods */}
-      {(activeTab === 'all' || activeTab === 'mods') && (
-        <div {...stylex.props(styles.section)}>
+      {(activeTab === 'all' || activeTab === 'mods') &&
+        !categoryLoading && category && (
+          <section {...stylex.props(styles.section)}>
 
-          <div {...stylex.props(styles.sectionHeader)}>
+            <div {...stylex.props(styles.sectionHeader)}>
+              <h2 {...stylex.props(styles.sectionTitle)}>
+                {t('gameDetail.topMods')}
+              </h2>
 
-            <h2 {...stylex.props(styles.sectionTitle)}>
-              {t('gameDetail.topMods')}
-            </h2>
-
-            <Link
-              to={`/${game.short}/general/browse/top`}
-              {...stylex.props(styles.sectionLink)}
-            >
-              {t('gameDetail.viewAll')}
-            </Link>
-
-          </div>
-
-          {topLoading ? (
-            <ContentState
-              state="loading"
-              contentName="top mods"
-              loadingText={t('gameDetail.loadingTop')}
-            />
-          ) : topMods.length === 0 ? (
-            <ContentState
-              state="empty"
-              contentName="top mods"
-              emptyText={t('gameDetail.noTop')}
-            />
-          ) : (
-            <div {...stylex.props(styles.modGrid)}>
-
-              {topMods.map((mod) => {
-                const latestVersion =
-                  mod.versions?.[0] || null;
-
-                return (
-                  <ItemCard
-                    key={mod.id}
-                    to={mod.url}
-                    image={getMediaUrl(mod.background)}
-                    title={mod.name}
-                    version={latestVersion?.friendly_version}
-                    gameVersion={latestVersion?.game_version}
-                    description={
-                      mod.short_description || undefined
-                    }
-                  />
-                );
-              })}
-
+              <Link
+                to={`/${game.short}/${categoryStub}/browse/top`}
+                {...stylex.props(styles.sectionLink)}
+              >
+                {t('gameDetail.viewAll')}
+              </Link>
             </div>
-          )}
 
-        </div>
-      )}
+            {topLoading ? (
+              <ContentState
+                state="loading"
+                contentName="top mods"
+                loadingText={t('gameDetail.loadingTop')}
+              />
+            ) : topError ? (
+              <ContentState
+                state="error"
+                contentName="top mods"
+              />
+            ) : topMods.length === 0 ? (
+              <ContentState
+                state="empty"
+                contentName="top mods"
+                emptyText={t('gameDetail.noTop')}
+              />
+            ) : (
+              <div {...stylex.props(styles.modGrid)}>
+                {topMods.map(mod => {
+                  const latestVersion = mod.versions?.[0] || null;
+
+                  return (
+                    <ItemCard
+                      key={mod.id}
+                      to={mod.url}
+                      image={getMediaUrl(mod.background)}
+                      title={mod.name}
+                      version={latestVersion?.friendly_version}
+                      gameVersion={latestVersion?.game_version}
+                      description={mod.short_description || undefined}
+                    />
+                  );
+                })}
+              </div>
+            )}
+
+          </section>
+        )}
 
     </div>
   );

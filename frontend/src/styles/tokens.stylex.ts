@@ -87,37 +87,37 @@ export const fonts = stylex.defineVars({
 // Font sizes
 // ============================================
 
-export const fontSizes = stylex.defineVars({
-  h1: '32px',
-  h2: '24px',
-  h3: '20px',
-  h4: '16px',
-  body: '14px',
-  small: '12px',
+export const fontSizes = stylex.defineConsts({
+  h1: 32,
+  h2: 24,
+  h3: 20,
+  h4: 16,
+  body: 14,
+  small: 12,
 });
 
 // ============================================
 // Spacing
 // ============================================
 
-export const spacing = stylex.defineVars({
-  xs: '2mm',
-  sm: '4mm',
-  md: '6mm',
-  lg: '8mm',
-  xl: '12mm',
-  xxl: '16mm',
+export const spacing = stylex.defineConsts({
+  xs: 4,
+  sm: 8,
+  md: 16,
+  lg: 24,
+  xl: 32,
+  xxl: 48,
 });
 
 // ============================================
 // Border radius
 // ============================================
 
-export const radii = stylex.defineVars({
-  none: '0px',
-  sm: '1mm',
-  md: '2mm',
-  lg: '4mm',
+export const radii = stylex.defineConsts({
+  none: 0,
+  sm: 2,
+  md: 4,
+  lg: 8,
 });
 
 // ============================================

@@ -88,10 +88,10 @@ export function ModsList() {
     <div {...stylex.props(styles.container)}>
       <h1 {...stylex.props(styles.heading)}>{sortLabel}</h1>
       <div {...stylex.props(styles.tabs)}>
-        <Link to={`/${gameshort}/${modcategory || 'general'}/browse/new`} {...stylex.props(styles.tab)}>{t('modsList.tabs.new')}</Link>
-        <Link to={`/${gameshort}/${modcategory || 'general'}/browse/top`} {...stylex.props(styles.tab)}>{t('modsList.tabs.top')}</Link>
-        <Link to={`/${gameshort}/${modcategory || 'general'}/browse/featured`} {...stylex.props(styles.tab)}>{t('modsList.tabs.featured')}</Link>
-        <Link to={`/${gameshort}/${modcategory || 'general'}/browse/all`} {...stylex.props(styles.tab)}>{t('modsList.tabs.all')}</Link>
+        <Link to={`/game/${gameshort}/${modcategory || 'general'}/browse/new`} {...stylex.props(styles.tab)}>{t('modsList.tabs.new')}</Link>
+        <Link to={`/game/${gameshort}/${modcategory || 'general'}/browse/top`} {...stylex.props(styles.tab)}>{t('modsList.tabs.top')}</Link>
+        <Link to={`/game/${gameshort}/${modcategory || 'general'}/browse/featured`} {...stylex.props(styles.tab)}>{t('modsList.tabs.featured')}</Link>
+        <Link to={`/game/${gameshort}/${modcategory || 'general'}/browse/all`} {...stylex.props(styles.tab)}>{t('modsList.tabs.all')}</Link>
       </div>
       <div {...stylex.props(styles.grid)}>
         {mods.map((mod) => {

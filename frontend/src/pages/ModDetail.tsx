@@ -115,7 +115,7 @@ export function ModDetail() {
       </div>
       <div {...stylex.props(styles.section)}>
         <h2 {...stylex.props(styles.sectionTitle)}>Links</h2>
-        <Link to={`/${gameshort}`} {...stylex.props(styles.link)}>
+        <Link to={`/game/${gameshort}`} {...stylex.props(styles.link)}>
           Back to {mod.game}
         </Link>
       </div>
