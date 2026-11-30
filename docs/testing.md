@@ -37,12 +37,33 @@ docker compose exec backend python -m pytest tests/test_basic.py -v
 ```
 tests/
 ├── conftest.py          # Pytest fixtures: test DB setup, client fixture
-├── test_basic.py        # Smoke tests: DB connection, users exist
-├── test_api_auth.py     # Authentication: login, logout
-├── test_api_games.py    # Game routes: list, info, legacy redirects
-├── test_pages.py        # Frontend page availability tests (HTTP-level)
-├── test_api_users.py    # User routes: info, search
-└── test_api_publishers.py # Publisher routes
+├── test_admin_pages.py  # Admin page tests
+├── test_anonymous.py    # Anonymous user tests
+├── test_antivirus.py    # Antivirus scanning tests
+├── test_api_auth.py     # Authentication API tests
+├── test_api_games.py    # Games API tests
+├── test_api_legacy.py   # Legacy API compatibility tests
+├── test_api_mods.py     # Mods API tests
+├── test_api_new.py      # New API tests
+├── test_api_publishers.py # Publishers API tests
+├── test_api_users.py    # Users API tests
+├── test_basic.py        # Basic smoke tests
+├── test_blog_pages.py   # Blog page tests
+├── test_celery.py       # Celery task tests
+├── test_custom_json.py  # Custom JSON serialization tests
+├── test_email.py        # Email sending tests
+├── test_helpers.py      # Helper function tests
+├── test_kerbdown.py     # Kerbdown Markdown parser tests
+├── test_lists_pages.py  # Lists page tests
+├── test_mod_crud.py     # Mod CRUD operations tests
+├── test_models.py       # Database model tests
+├── test_notification.py # Notification tests
+├── test_pages.py        # Frontend page tests
+├── test_profile_pages.py # Profile page tests
+├── test_purge.py        # Purge tests
+├── test_search.py       # Search tests
+├── test_session.py      # Session tests
+└── test_thumbnail.py    # Thumbnail generation tests
 ```
 
 ## Fixtures

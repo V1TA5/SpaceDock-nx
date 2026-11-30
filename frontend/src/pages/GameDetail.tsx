@@ -6,8 +6,12 @@ import {
   useGamePopularMods,
 } from '../features/games/api/game';
 
-import { Link, useParams } from 'react-router';
-import { useState } from 'react';
+import {
+  Link,
+  useParams,
+} from 'react-router';
+
+import { useEffect, useState } from 'react';
 import * as stylex from '@stylexjs/stylex';
 
 import {
@@ -23,9 +27,27 @@ import {
 import { ItemCard } from '../components/ItemCard';
 import { FeaturedSlideshow } from '../components/FeaturedSlideshow';
 import { ContentState } from '../components/states/ContentState';
+
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { API_BASE } from '../utils/api';
+
+import {
+  Star,
+  Sparkles,
+  Clock3,
+  TrendingUp,
+  Layers,
+} from 'lucide-react';
+
+import {
+  usePageMenu,
+  type PageMenu,
+} from '../components/Layout';
+
+// ============================================
+// Types
+// ============================================
 
 interface GameCategory {
   id: number;
@@ -33,7 +55,12 @@ interface GameCategory {
   stub: string;
 }
 
+// ============================================
+// Styles
+// ============================================
+
 const styles = stylex.create({
+
   container: {
     padding: 24,
   },
@@ -45,14 +72,14 @@ const styles = stylex.create({
     marginBottom: 32,
     padding: 24,
     backgroundColor: colors.bgAlt,
-    borderRadius: radii.md,
+    borderRadius: radii.none,
   },
 
   gameLogo: {
     width: 120,
     height: 120,
     objectFit: 'contain',
-    borderRadius: radii.sm,
+    borderRadius: radii.none,
   },
 
   gameInfo: {
@@ -112,7 +139,7 @@ const styles = stylex.create({
     color: colors.textSecondary,
     backgroundColor: 'transparent',
     border: 'none',
-    borderRadius: radii.sm,
+    borderRadius: radii.none,
     cursor: 'pointer',
   },
 
@@ -151,11 +178,22 @@ const styles = stylex.create({
   },
 });
 
+// ============================================
+// Game detail
+// ============================================
+
 export function GameDetail() {
   const { t } = useTranslation();
+
   const { gameshort } = useParams();
 
+  const setPageMenu = usePageMenu();
+
   const [activeTab, setActiveTab] = useState('all');
+
+  // ==========================================
+  // Fetch game
+  // ==========================================
 
   const {
     data: game,
@@ -163,16 +201,19 @@ export function GameDetail() {
     isError: gameError,
   } = useGame(gameshort || '');
 
-  // Resolve the numeric database ID.
   const gameId = game?.id;
 
-  // Fetch categories belonging to this game.
+  // ==========================================
+  // Fetch game categories
+  // ==========================================
+
   const {
     data: categories = [],
     isLoading: categoriesLoading,
     isError: categoriesError,
   } = useQuery<GameCategory[]>({
     queryKey: ['gameCategories', gameId],
+
     queryFn: async () => {
       const response = await fetch(
         `${API_BASE}/game/${gameId}/category/all`
@@ -186,6 +227,7 @@ export function GameDetail() {
 
       return response.json();
     },
+
     enabled: !!gameId,
   });
 
@@ -196,7 +238,74 @@ export function GameDetail() {
 
   const categoryStub = category?.stub;
 
-  // Fetch mods only after resolving game ID and category.
+  // ==========================================
+  // Page-specific sidebar menu
+  // ==========================================
+
+  useEffect(() => {
+
+    if (!game) {
+      setPageMenu(null);
+      return;
+    }
+
+    const base = `/${game.short}`;
+    const categoryPath = categoryStub ?? 'general';
+
+    const menu: PageMenu = {
+      title: game.name,
+
+      items: [
+        {
+          id: 'featured',
+          label: 'Featured',
+          to: `${base}/${categoryPath}/browse/featured`,
+          icon: Star,
+        },
+        {
+          id: 'new',
+          label: 'New',
+          to: `${base}/${categoryPath}/browse/new`,
+          icon: Sparkles,
+        },
+        {
+          id: 'updated',
+          label: 'Updated',
+          to: `${base}/${categoryPath}/browse/updated`,
+          icon: Clock3,
+        },
+        {
+          id: 'popular',
+          label: 'Popular',
+          to: `${base}/${categoryPath}/browse/top`,
+          icon: TrendingUp,
+        },
+        {
+          id: 'all',
+          label: 'All',
+          to: base,
+          icon: Layers,
+        },
+      ],
+    };
+
+    setPageMenu(menu);
+
+    return () => {
+      setPageMenu(null);
+    };
+
+  }, [
+    game?.name,
+    game?.short,
+    categoryStub,
+    setPageMenu,
+  ]);
+
+  // ==========================================
+  // Fetch mods
+  // ==========================================
+
   const {
     data: featuredMods = [],
     isLoading: featuredLoading,
@@ -224,9 +333,17 @@ export function GameDetail() {
     categoryStub
   );
 
+  // ==========================================
+  // Tabs
+  // ==========================================
+
   const handleTabChange = (tab: string) => {
     setActiveTab(tab);
   };
+
+  // ==========================================
+  // Loading / error states
+  // ==========================================
 
   if (loading) {
     return (
@@ -248,8 +365,9 @@ export function GameDetail() {
     );
   }
 
-  // Wait for categories before displaying the mod sections.
-  const categoryLoading = categoriesLoading;
+  // ==========================================
+  // Featured slideshow data
+  // ==========================================
 
   const featuredItems = featuredMods.map(mod => ({
     id: String(mod.id),
@@ -260,10 +378,15 @@ export function GameDetail() {
     href: mod.url,
   }));
 
+  // ==========================================
+  // Render
+  // ==========================================
+
   return (
     <div {...stylex.props(styles.container)}>
 
       {/* Game Header */}
+
       <div {...stylex.props(styles.header)}>
 
         {game.thumbnail && (
@@ -293,6 +416,7 @@ export function GameDetail() {
               <span {...stylex.props(styles.statValue)}>
                 {newMods.length + topMods.length}
               </span>
+
               <span {...stylex.props(styles.statLabel)}>
                 {t('gameDetail.mods')}
               </span>
@@ -302,6 +426,7 @@ export function GameDetail() {
               <span {...stylex.props(styles.statValue)}>
                 0
               </span>
+
               <span {...stylex.props(styles.statLabel)}>
                 {t('gameDetail.users')}
               </span>
@@ -311,6 +436,7 @@ export function GameDetail() {
               <span {...stylex.props(styles.statValue)}>
                 0
               </span>
+
               <span {...stylex.props(styles.statLabel)}>
                 {t('gameDetail.downloads')}
               </span>
@@ -321,6 +447,7 @@ export function GameDetail() {
       </div>
 
       {/* Featured Slideshow */}
+
       {featuredLoading || categoriesLoading ? (
         <ContentState
           state="loading"
@@ -342,6 +469,7 @@ export function GameDetail() {
       ) : null}
 
       {/* Tabs */}
+
       <div {...stylex.props(styles.tabs)}>
 
         {['all', 'mods'].map(tab => (
@@ -362,6 +490,7 @@ export function GameDetail() {
       </div>
 
       {/* Category loading/error */}
+
       {categoriesError && (
         <ContentState
           state="error"
@@ -369,20 +498,25 @@ export function GameDetail() {
         />
       )}
 
-      {!categoriesLoading && !categoriesError && !category && (
-        <ContentState
-          state="empty"
-          contentName="game categories"
-          emptyText="No enabled categories are available for this game."
-        />
-      )}
+      {!categoriesLoading &&
+        !categoriesError &&
+        !category && (
+          <ContentState
+            state="empty"
+            contentName="game categories"
+            emptyText="No enabled categories are available for this game."
+          />
+        )}
 
       {/* New Mods */}
+
       {(activeTab === 'all' || activeTab === 'mods') &&
-        !categoryLoading && category && (
+        !categoriesLoading && category && (
+
           <section {...stylex.props(styles.section)}>
 
             <div {...stylex.props(styles.sectionHeader)}>
+
               <h2 {...stylex.props(styles.sectionTitle)}>
                 {t('gameDetail.newMods')}
               </h2>
@@ -393,6 +527,7 @@ export function GameDetail() {
               >
                 {t('gameDetail.viewAll')}
               </Link>
+
             </div>
 
             {newLoading ? (
@@ -414,6 +549,7 @@ export function GameDetail() {
               />
             ) : (
               <div {...stylex.props(styles.modGrid)}>
+
                 {newMods.map(mod => {
                   const latestVersion = mod.versions?.[0] || null;
 
@@ -429,6 +565,7 @@ export function GameDetail() {
                     />
                   );
                 })}
+
               </div>
             )}
 
@@ -436,11 +573,14 @@ export function GameDetail() {
         )}
 
       {/* Top Mods */}
+
       {(activeTab === 'all' || activeTab === 'mods') &&
-        !categoryLoading && category && (
+        !categoriesLoading && category && (
+
           <section {...stylex.props(styles.section)}>
 
             <div {...stylex.props(styles.sectionHeader)}>
+
               <h2 {...stylex.props(styles.sectionTitle)}>
                 {t('gameDetail.topMods')}
               </h2>
@@ -451,6 +591,7 @@ export function GameDetail() {
               >
                 {t('gameDetail.viewAll')}
               </Link>
+
             </div>
 
             {topLoading ? (
@@ -472,6 +613,7 @@ export function GameDetail() {
               />
             ) : (
               <div {...stylex.props(styles.modGrid)}>
+
                 {topMods.map(mod => {
                   const latestVersion = mod.versions?.[0] || null;
 
@@ -487,6 +629,7 @@ export function GameDetail() {
                     />
                   );
                 })}
+
               </div>
             )}
 

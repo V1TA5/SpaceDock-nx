@@ -4,23 +4,23 @@ This file provides comprehensive documentation for working with the SpaceDock co
 
 ## Project Overview
 
-SpaceDock is a website engine for hosting game mods, specifically designed for Kerbal Space Program. It's a Flask-based web application with a Python backend and JavaScript frontend that allows users to upload, share, and manage game modifications.
+SpaceDock is a website engine for hosting game mods, specifically designed for Kerbal Space Program. It's a Flask-based web application with a Python backend and React frontend that allows users to upload, share, and manage game modifications.
 
 ### Key Technologies
 - **Backend**: Python 3 with Flask web framework
-- **Frontend**: JavaScript, CoffeeScript, HTML/CSS with Twig templates
+- **Frontend**: React 19, TypeScript, Vite, StyleX, Radix Primitives, TanStack Query, React Router 7
 - **Database**: PostgreSQL
 - **Task Queue**: Celery with Redis
 - **Authentication**: Flask-Login
-- **Build System**: Node.js/NPM for frontend assets
-- **Testing**: pytest
+- **Build System**: Vite for frontend, Node.js/NPM for dependencies
+- **Testing**: pytest (backend), Vitest + Playwright (frontend)
 
 ### Architecture
 SpaceDock follows a standard Flask application architecture:
 - `SpaceDock/` - Main application package
-- `templates/` - Twig templates for frontend views
-- `frontend/` - Frontend assets (JavaScript, CSS, CoffeeScript)
-- `tests/` - Test suite
+- `templates/` - Jinja2 templates for backend-rendered views (mixed with plain HTML)
+- `frontend/` - React/TypeScript SPA (separate from backend templates)
+- `tests/` - Backend test suite (pytest)
 - `alembic/` - Database migrations
 
 ## Getting Started
@@ -31,7 +31,7 @@ To develop SpaceDock, you'll need:
 
 **System Dependencies:**
 - Python 3.8+ (python3, python3-dev)
-- Node.js 16+ and npm
+- Node.js 22+ and npm
 - PostgreSQL 12+
 - Redis
 - uWSGI (for production)
@@ -64,7 +64,10 @@ To develop SpaceDock, you'll need:
 
 4. **Build frontend assets:**
    ```bash
-   ./build-frontend.sh
+   cd frontend
+   npm install
+   npm run build
+   cd ..
    ```
 
 5. **Configure the application:**
@@ -99,8 +102,17 @@ celery -A SpaceDock.celery:app worker --loglevel=info
 
 ### Running Tests
 
+**Backend tests:**
 ```bash
 python -m pytest tests/
+```
+
+**Frontend tests:**
+```bash
+cd frontend
+npm test          # Vitest unit tests
+npm run e2e       # Playwright E2E tests
+cd ..
 ```
 
 ## Project Structure
@@ -115,12 +127,13 @@ python -m pytest tests/
   - `config.py` - Configuration management
   - `celery.py` - Celery task configuration
 
-- **`templates/`** - Twig templates for all views
-- **`frontend/`** - Frontend assets
-  - `coffee/` - CoffeeScript source files
-  - `styles/` - SCSS stylesheets
-  - `static/` - Compiled assets (JS, CSS, images)
-- **`tests/`** - Test suite
+- **`templates/`** - Jinja2 templates for backend-rendered views (mixed with plain HTML)
+- **`frontend/`** - React/TypeScript SPA
+  - `src/` - React source code
+  - `dist/` - Built output
+  - `node_modules/` - Dependencies
+  - `public/` - Public assets
+- **`tests/`** - Backend test suite (pytest)
 - **`alembic/`** - Database migrations
 
 ### Key Files
@@ -129,7 +142,7 @@ python -m pytest tests/
 - **`requirements.txt`** - Main Python dependencies
 - **`requirements-backend.txt`** - Backend-specific dependencies
 - **`requirements-celery.txt`** - Celery worker dependencies
-- **`requirements-prod.txt`**** - Production dependencies
+- **`requirements-prod.txt`** - Production dependencies
 - **`setup.py`** - Package configuration
 
 ## Development Workflow
@@ -153,7 +166,10 @@ python -m pytest tests/
 
 1. **Frontend build:**
    ```bash
-   ./build-frontend.sh
+   cd frontend
+   npm install
+   npm run build
+   cd ..
    ```
 
 2. **Database migrations:**
@@ -196,7 +212,7 @@ python -m pytest tests/
 - **Blueprint Pattern**: Flask blueprints for organizing routes
 - **Repository Pattern**: Database access layer
 - **Task Queue Pattern**: Celery for background jobs
-- **Template Inheritance**: Twig template hierarchy
+- **Template Inheritance**: Jinja2 template hierarchy
 
 ## Common Tasks
 
@@ -215,9 +231,9 @@ python -m pytest tests/
 
 ### Adding Frontend Assets
 
-1. Add CoffeeScript to `frontend/coffee/`
-2. Add SCSS to `frontend/styles/`
-3. Rebuild assets: `./build-frontend.sh`
+1. Add React components to `frontend/src/`
+2. Add styles with StyleX
+3. Rebuild frontend: `cd frontend && npm run build && cd ..`
 
 ### Creating an Admin Page
 
@@ -235,9 +251,9 @@ python -m pytest tests/
 - Ensure user has proper permissions
 
 **Frontend assets not loading:**
-- Run `./build-frontend.sh`
+- Run `cd frontend && npm install && npm run build && cd ..`
 - Check browser console for 404 errors
-- Verify static files are in `frontend/static/`
+- Verify built files are in `frontend/dist/`
 
 **Celery tasks not running:**
 - Check Redis service is running
@@ -289,5 +305,4 @@ Remember to:
 2. Commit it to your repository to share with your team
 3. Continue will automatically load this file into context when working with the project
 
-
-The development enviroment runs as docker containers on this machine.
+The development environment runs as docker containers on this machine.

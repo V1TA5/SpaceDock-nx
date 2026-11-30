@@ -3,29 +3,34 @@ import {
   useEffect,
   useState,
   type ComponentType,
-  type FormEvent,
   type ReactNode,
 } from 'react';
 
-import { Link, useNavigate, Outlet } from 'react-router';
+import {
+  Link,
+  Outlet,
+  useNavigate,
+  useOutletContext,
+} from 'react-router';
+
 import { useTranslation } from 'react-i18next';
 import * as stylex from '@stylexjs/stylex';
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
 
 import {
   BookOpen,
-  Dice5,
   Heart,
-  Layers,
-  LogOut,
-  Menu,
   MessageCircle,
-  Moon,
-  Search,
-  Sun,
-  Upload,
-  User,
+  Menu,
   X,
+  User,
+  Upload,
+  LogOut,
+  Moon,
+  Sun,
+  Search,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 
 import {
@@ -65,6 +70,37 @@ export interface Category {
   to: string;
 }
 
+export interface PageMenuItem {
+  id: string;
+  label: string;
+  to: string;
+  icon: ComponentType<{ size?: number }>;
+  active?: boolean;
+}
+
+export interface PageMenu {
+  title: string;
+  items: PageMenuItem[];
+}
+
+export interface LayoutContext {
+  setPageMenu: (menu: PageMenu | null) => void;
+}
+
+// ============================================
+// Page menu hook
+// ============================================
+
+export function usePageMenu() {
+  const { setPageMenu } = useOutletContext<LayoutContext>();
+
+  return setPageMenu;
+}
+
+// ============================================
+// Props
+// ============================================
+
 interface LayoutProps {
   children?: ReactNode;
   game?: Game;
@@ -76,7 +112,9 @@ interface LayoutProps {
   onLogout?: () => void;
 }
 
-const DONATE_URL = 'https://www.patreon.com/user?u=2903335&ty=p';
+const DONATE_URL =
+  'https://www.patreon.com/user?u=2903335&ty=p';
+
 const CHAT_URL = 'https://matrix.to/#/#SpaceDock:52k.de';
 
 // ============================================
@@ -84,9 +122,6 @@ const CHAT_URL = 'https://matrix.to/#/#SpaceDock:52k.de';
 // ============================================
 
 const styles = stylex.create({
-
-  // Main layout
-
   root: {
     display: 'flex',
     flexDirection: 'column',
@@ -99,7 +134,7 @@ const styles = stylex.create({
   header: {
     position: 'sticky',
     top: 0,
-    zIndex: 30,
+    zIndex: 50,
     display: 'flex',
     alignItems: 'center',
     gap: spacing.md,
@@ -108,9 +143,7 @@ const styles = stylex.create({
     paddingInline: spacing.md,
     backgroundColor: headerColors.bg,
     color: headerColors.text,
-    borderBottomWidth: 1,
-    borderBottomStyle: 'solid',
-    borderBottomColor: headerColors.border,
+    borderBottom: `1px solid ${headerColors.border}`,
     boxShadow: headerColors.shadow,
   },
 
@@ -140,56 +173,30 @@ const styles = stylex.create({
     display: 'block',
   },
 
-  gameBlock: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minWidth: 0,
-  },
-
-  sublogo: {
-    height: 24,
-    display: 'block',
-  },
-
   burger: {
     display: 'none',
     padding: spacing.sm,
     border: 'none',
-    cursor: 'pointer',
-    appearance: 'none',
     backgroundColor: 'transparent',
-    borderWidth: 0,
     color: headerColors.text,
+    cursor: 'pointer',
     alignItems: 'center',
     justifyContent: 'center',
-
-    ':hover': {
-      color: colors.primary,
-    },
-
-    ':focus-visible': {
-      outline: `2px solid ${colors.primary}`,
-      outlineOffset: 2,
-    },
 
     '@media (max-width: 768px)': {
       display: 'flex',
     },
   },
 
-  // Buttons
-
   iconButton: {
-    appearance: 'none',
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    padding: spacing.sm,
-    color: headerColors.text,
-    cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
+    padding: spacing.sm,
+    border: 0,
+    backgroundColor: 'transparent',
+    color: headerColors.text,
+    cursor: 'pointer',
 
     ':hover': {
       color: colors.primary,
@@ -201,42 +208,197 @@ const styles = stylex.create({
     },
   },
 
-  // Search
+  body: {
+    display: 'flex',
+    flex: 1,
+    minHeight: 0,
+  },
 
-  searchForm: {
+  // Sidebar
+
+sidebar: {
+  position: 'fixed',
+  top: DIMS.headerHeight,
+  left: 0,
+  bottom: 0,
+  width: DIMS.sidebarWidth,
+  height: `calc(100dvh - ${DIMS.headerHeight}px)`,
+  boxSizing: 'border-box',
+  padding: spacing.md,
+  backgroundColor: colors.bgAlt,
+  color: colors.text,
+  borderRight: `1px solid ${colors.borderStrong}`,
+  overflowY: 'auto',
+  overflowX: 'hidden',
+  overscrollBehavior: 'contain',
+  zIndex: 40,
+  transition: 'width 0.2s ease, transform 0.2s ease',
+  boxShadow: '2px 0 8px rgba(0,0,0,0.2)',
+
+  '@media (max-width: 768px)': {
+    transform: 'translateX(-100%)',
+    boxShadow: '2px 0 8px rgba(0,0,0,0.2)',
+  },
+},
+
+sidebarCollapsed: {
+  width: DIMS.sidebarCollapsedWidth,
+},
+
+sidebarOpen: {
+  '@media (max-width: 768px)': {
+    transform: 'translateX(0)',
+  },
+},
+
+
+  sidebarInner: {
+    width: '100%',
+  },
+
+  group: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: spacing.xs / 2,
+    marginBottom: spacing.lg,
+    width: '100%',
+  },
+
+  groupLabel: {
+    margin: `0 0 ${spacing.xs}px`,
+    paddingInline: spacing.sm,
+    fontSize: fontSizes.small,
+    fontWeight: 'bold',
+    letterSpacing: '0.08em',
+    textTransform: 'uppercase',
+    color: colors.textSecondary,
+    overflow: 'hidden',
+    whiteSpace: 'nowrap',
+  },
+
+  navItem: {
     display: 'flex',
     alignItems: 'center',
     gap: spacing.sm,
-  },
-
-  searchInput: {
-    padding: `${spacing.xs}px ${spacing.sm}px`,
-    border: `1px solid ${colors.border}`,
-    borderRadius: radii.none,
-    fontSize: fontSizes.body,
-    width: 200,
-    backgroundColor: colors.bg,
-    color: colors.text,
-    fontFamily: fonts.body,
-  },
-
-  searchButton: {
+    width: '100%',
+    minHeight: 40,
+    boxSizing: 'border-box',
     padding: spacing.sm,
-    border: `1px solid ${colors.primary}`,
-    borderRadius: radii.none,
-    backgroundColor: colors.primary,
-    color: '#ffffff',
+    borderLeft: '3px solid transparent',
+    color: colors.text,
+    textDecoration: 'none',
+    fontSize: 15,
     cursor: 'pointer',
+    whiteSpace: 'nowrap',
+    backgroundColor: 'transparent',
+
+    ':hover': {
+      backgroundColor: colors.surfaceHover,
+      color: colors.primary,
+    },
+
+    ':focus-visible': {
+      outline: `2px solid ${colors.primary}`,
+      outlineOffset: -2,
+    },
+  },
+
+  navItemActive: {
+    borderLeftColor: colors.primary,
+    backgroundColor: colors.surface,
+    color: colors.primary,
+    fontWeight: 'bold',
+  },
+
+  navItemCollapsed: {
+    justifyContent: 'flex-start',
+    paddingInline: spacing.sm,
+  },
+
+  navIcon: {
+    flexShrink: 0,
+  },
+
+  navLabel: {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+
+  divider: {
+    height: 1,
+    backgroundColor: colors.borderStrong,
+    marginBlock: spacing.md,
+    width: '100%',
+  },
+
+  sidebarFooter: {
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTop: `1px solid ${colors.borderStrong}`,
+  },
+
+  sidebarToggle: {
     display: 'flex',
     alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: spacing.sm,
+    width: '100%',
+    minHeight: 40,
+    padding: spacing.sm,
+    border: 0,
+    backgroundColor: 'transparent',
+    color: colors.text,
+    cursor: 'pointer',
+    fontSize: 15,
+    fontFamily: fonts.body,
+
+    ':hover': {
+      backgroundColor: colors.surfaceHover,
+      color: colors.primary,
+    },
+
+    ':focus-visible': {
+      outline: `2px solid ${colors.primary}`,
+      outlineOffset: 2,
+    },
   },
 
-  // Dropdown
+  main: {
+    flex: 1,
+    minWidth: 0,
+    marginLeft: DIMS.sidebarWidth,
+    backgroundColor: colors.bg,
+    color: colors.text,
+    transition: 'margin-left 0.2s ease',
+
+    '@media (max-width: 768px)': {
+      marginLeft: 0,
+    },
+  },
+
+  mainCollapsed: {
+    marginLeft: DIMS.sidebarCollapsedWidth,
+
+    '@media (max-width: 768px)': {
+      marginLeft: 0,
+    },
+  },
+
+  overlay: {
+    display: 'none',
+
+    '@media (max-width: 768px)': {
+      display: 'block',
+      position: 'fixed',
+      inset: `${DIMS.headerHeight}px 0 0`,
+      backgroundColor: 'rgba(0,0,0,0.5)',
+      zIndex: 35,
+    },
+  },
 
   dropdownButton: {
     padding: spacing.sm,
-    border: 'none',
-    borderRadius: radii.none,
+    border: 0,
     backgroundColor: 'transparent',
     color: headerColors.text,
     cursor: 'pointer',
@@ -248,7 +410,7 @@ const styles = stylex.create({
   dropdownContent: {
     backgroundColor: colors.surface,
     color: colors.text,
-    border: `1px solid ${colors.border}`,
+    border: `1px solid ${colors.borderStrong}`,
     borderRadius: radii.md,
     padding: spacing.xs,
     boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
@@ -280,187 +442,36 @@ const styles = stylex.create({
 
   dropdownSeparator: {
     height: 1,
-    backgroundColor: colors.border,
+    backgroundColor: colors.borderStrong,
     marginBlock: spacing.xs,
   },
 
-  // Main body
-
-  body: {
-    display: 'flex',
-    flex: 1,
-    minHeight: 0,
-    backgroundColor: colors.bg,
-    color: colors.text,
-  },
-
-  // Sidebar
-
-  sidebar: {
-    width: DIMS.sidebarWidth,
-    flexShrink: 0,
-    boxSizing: 'border-box',
-    padding: spacing.md,
-    backgroundColor: colors.bgAlt,
-    color: colors.text,
-    borderRight: `1px solid ${colors.border}`,
-
-    position: 'fixed',
-    top: DIMS.headerHeight,
-    left: 0,
-    bottom: 0,
-    height: `calc(100dvh - ${DIMS.headerHeight}px)`,
-
-    overflowY: 'auto',
-    overflowX: 'hidden',
-    overscrollBehavior: 'contain',
-
-    zIndex: 20,
-    transition: 'width 0.2s ease',
-
-    '@media (max-width: 768px)': {
-      position: 'fixed',
-      top: DIMS.headerHeight,
-      left: 0,
-      bottom: 0,
-      height: `calc(100dvh - ${DIMS.headerHeight}px)`,
-      width: DIMS.sidebarWidth,
-      zIndex: 40,
-      transform: 'translateX(-100%)',
-      transition: 'transform 0.2s ease',
-      boxShadow: '2px 0 8px rgba(0,0,0,0.15)',
-    },
-  },
-
-  sidebarCollapsed: {
-    width: DIMS.sidebarCollapsedWidth,
-
-    '@media (max-width: 768px)': {
-      width: DIMS.sidebarWidth,
-    },
-  },
-
-  sidebarOpen: {
-    '@media (max-width: 768px)': {
-      transform: 'translateX(0)',
-    },
-  },
-
-  sidebarInner: {
-    width: '100%',
-  },
-
-  sidebarToggle: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    height: 40,
-    marginBottom: spacing.md,
-    padding: spacing.sm,
-    borderStyle: 'none',
-    border: 'none',
-    backgroundColor: 'transparent',
-    color: colors.text,
-    cursor: 'pointer',
-
-    ':hover': {
-      backgroundColor: colors.surfaceHover,
-      color: colors.primary,
-    },
-
-    ':focus-visible': {
-      outline: `2px solid ${colors.primary}`,
-      outlineOffset: -2,
-    },
-  },
-
-  group: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: spacing.xs / 2,
-    marginBottom: spacing.lg,
-    width: '100%',
-  },
-
-  groupLabel: {
-    margin: `0 0 ${spacing.xs}px`,
-    paddingInline: spacing.sm,
-    fontSize: fontSizes.small,
-    fontWeight: 'bold',
-    letterSpacing: '0.08em',
-    textTransform: 'uppercase',
-    color: colors.textSecondary,
-  },
-
-  navItem: {
+  searchForm: {
     display: 'flex',
     alignItems: 'center',
     gap: spacing.sm,
-    width: '100%',
-    boxSizing: 'border-box',
-    padding: spacing.sm,
-    borderLeft: '3px solid transparent',
-    color: colors.text,
-    textDecoration: 'none',
-    fontSize: 15,
-    cursor: 'pointer',
-    whiteSpace: 'nowrap',
-
-    ':hover': {
-      backgroundColor: colors.surfaceHover,
-      color: colors.primary,
-    },
-
-    ':focus-visible': {
-      outline: `2px solid ${colors.primary}`,
-      outlineOffset: -2,
-    },
   },
 
-  navItemActive: {
-    borderLeftColor: colors.primary,
-    backgroundColor: colors.surface,
-    color: colors.primary,
-    fontWeight: 'bold',
-  },
-
-  navItemCollapsed: {
-    justifyContent: 'center',
-    paddingInline: 0,
-    borderLeftWidth: 3,
-  },
-
-  navLabel: {
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-  },
-
-  // Main content
-
-  main: {
-    flex: 1,
-    minWidth: 0,
-    marginLeft: DIMS.sidebarWidth,
-    padding: 0,
+  searchInput: {
+    padding: `${spacing.xs}px ${spacing.sm}px`,
+    border: `1px solid ${colors.borderStrong}`,
+    borderRadius: radii.none,
+    fontSize: fontSizes.body,
+    width: 200,
     backgroundColor: colors.bg,
     color: colors.text,
-    transition: 'margin-left 0.2s ease',
-
-    '@media (max-width: 768px)': {
-      marginLeft: 0,
-    },
+    fontFamily: fonts.body,
   },
 
-  mainCollapsed: {
-    marginLeft: DIMS.sidebarCollapsedWidth,
-
-    '@media (max-width: 768px)': {
-      marginLeft: 0,
-    },
+  searchButton: {
+    padding: spacing.sm,
+    border: `1px solid ${colors.primary}`,
+    backgroundColor: colors.primary,
+    color: '#ffffff',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
   },
-
-  // Footer
 
   footer: {
     display: 'flex',
@@ -470,9 +481,8 @@ const styles = stylex.create({
     columnGap: spacing.xl,
     rowGap: spacing.sm,
     backgroundColor: colors.bgAlt,
-    borderTop: `1px solid ${colors.border}`,
+    borderTop: `1px solid ${colors.borderStrong}`,
     fontSize: fontSizes.body,
-    flexShrink: 0,
     padding: `${spacing.lg}px ${spacing.xl}px`,
   },
 
@@ -492,25 +502,23 @@ const styles = stylex.create({
 
 type IconType = ComponentType<{ size?: number }>;
 
-function NavItem(props: {
+function NavItem({
+  icon: Icon,
+  children,
+  to,
+  href,
+  active,
+  collapsed,
+  onNavigate,
+}: {
   icon: IconType;
   children: ReactNode;
   to?: string;
   href?: string;
   active?: boolean;
   collapsed?: boolean;
-  onNavigate: () => void;
+  onNavigate?: () => void;
 }) {
-  const {
-    icon: Icon,
-    children,
-    to,
-    href,
-    active,
-    collapsed,
-    onNavigate,
-  } = props;
-
   const sx = stylex.props(
     styles.navItem,
     active && styles.navItemActive,
@@ -565,6 +573,8 @@ function NavItem(props: {
 
 function useDarkMode() {
   const [dark, setDark] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+
     const stored = localStorage.getItem('theme');
 
     if (stored !== null) {
@@ -581,7 +591,6 @@ function useDarkMode() {
 
     root.classList.toggle('dark', dark);
     root.classList.toggle('light', !dark);
-
     root.style.colorScheme = dark ? 'dark' : 'light';
 
     localStorage.setItem('theme', dark ? 'dark' : 'light');
@@ -595,47 +604,28 @@ function useDarkMode() {
 // ============================================
 
 export function Layout({
-  children,
-  game,
-  categories = [],
-  activeCategoryId,
   user,
-  luckyDipTo = '/random',
-  searchPath = '/search',
   onLogout,
-}: LayoutProps) {
+}: {
+  user?: { name: string } | null;
+  onLogout?: () => void;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
   const [dark, setDark] = useDarkMode();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [pageMenu, setPageMenu] = useState<PageMenu | null>(null);
   const [query, setQuery] = useState('');
 
   const closeSidebar = () => setSidebarOpen(false);
 
-  const currentCategory =
-    categories.find((c) => c.id === activeCategoryId) ?? categories[0];
-
-  function onSearch(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-
-    if (!game) return;
-
-    const scope = [
-      `game:${game.id}`,
-      currentCategory ? `category:"${currentCategory.name}"` : '',
-      query.trim(),
-    ]
-      .filter(Boolean)
-      .join(' ');
-
-    navigate(
-      `${searchPath}?query=${encodeURIComponent(scope)}`
-    );
-  }
-
   const theme = dark ? themes.dark : themes.light;
+
+  const outletContext: LayoutContext = {
+    setPageMenu,
+  };
 
   return (
     <div {...stylex.props(theme, styles.root)}>
@@ -648,16 +638,15 @@ export function Layout({
           styles.header
         )}
       >
-
         <div {...stylex.props(styles.headerLeft)}>
-
-          {/* Mobile sidebar toggle */}
 
           <button
             type="button"
-            aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
+            aria-label={
+              sidebarOpen ? 'Close navigation' : 'Open navigation'
+            }
             aria-expanded={sidebarOpen}
-            onClick={() => setSidebarOpen((o) => !o)}
+            onClick={() => setSidebarOpen(o => !o)}
             {...stylex.props(styles.iconButton, styles.burger)}
           >
             {sidebarOpen ? <X size={22} /> : <Menu size={22} />}
@@ -674,41 +663,23 @@ export function Layout({
               {...stylex.props(styles.logo)}
             />
           </Link>
-
-          {game && (
-            <Link
-              to={`/${game.slug}`}
-              {...stylex.props(styles.logoLink)}
-            >
-              <span {...stylex.props(styles.gameBlock)}>
-                <img
-                  src="/static/sublogo.png"
-                  alt=""
-                  {...stylex.props(styles.sublogo)}
-                />
-              </span>
-            </Link>
-          )}
-
         </div>
 
         <div {...stylex.props(styles.headerRight)}>
 
-          {game && (
+          {pageMenu && (
             <form
               role="search"
-              onSubmit={onSearch}
+              onSubmit={e => {
+                e.preventDefault();
+                navigate(`/search?query=${encodeURIComponent(query)}`);
+              }}
               {...stylex.props(styles.searchForm)}
             >
               <input
-                type="text"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={
-                  currentCategory
-                    ? `Search ${currentCategory.name}…`
-                    : 'Search creations…'
-                }
+                onChange={e => setQuery(e.target.value)}
+                placeholder="Search creations…"
                 aria-label="Search creations"
                 {...stylex.props(styles.searchInput)}
               />
@@ -722,8 +693,6 @@ export function Layout({
               </button>
             </form>
           )}
-
-          {/* User dropdown */}
 
           {user && (
             <DropdownMenuPrimitive.Root>
@@ -741,10 +710,7 @@ export function Layout({
                 <DropdownMenuPrimitive.Content
                   align="end"
                   sideOffset={5}
-                  {...stylex.props(
-                    theme,
-                    styles.dropdownContent
-                  )}
+                  {...stylex.props(theme, styles.dropdownContent)}
                 >
                   <DropdownMenuPrimitive.Item asChild>
                     <Link
@@ -758,7 +724,7 @@ export function Layout({
 
                   <DropdownMenuPrimitive.Item asChild>
                     <Link
-                      to="/create"
+                      to="/create/upload"
                       {...stylex.props(styles.dropdownItem)}
                     >
                       <Upload size={16} />
@@ -777,13 +743,10 @@ export function Layout({
                     <LogOut size={16} />
                     Log out
                   </DropdownMenuPrimitive.Item>
-
                 </DropdownMenuPrimitive.Content>
               </DropdownMenuPrimitive.Portal>
             </DropdownMenuPrimitive.Root>
           )}
-
-          {/* Theme toggle */}
 
           <button
             type="button"
@@ -796,8 +759,6 @@ export function Layout({
             {dark ? <Sun size={18} /> : <Moon size={18} />}
           </button>
 
-          {/* Profile shortcut */}
-
           <button
             type="button"
             aria-label="User profile"
@@ -806,11 +767,17 @@ export function Layout({
           >
             <User size={18} />
           </button>
-
         </div>
       </header>
 
-      {/* Main body */}
+      {/* Mobile overlay */}
+
+      {sidebarOpen && (
+        <div
+          {...stylex.props(styles.overlay)}
+          onClick={closeSidebar}
+        />
+      )}
 
       <div {...stylex.props(styles.body)}>
 
@@ -823,33 +790,13 @@ export function Layout({
             sidebarOpen && styles.sidebarOpen,
           )}
         >
-
           <div {...stylex.props(styles.sidebarInner)}>
 
-            {/* Desktop collapse toggle */}
+            <nav aria-label="Main navigation">
 
-            <button
-              type="button"
-              aria-label={
-                sidebarCollapsed
-                  ? 'Expand sidebar'
-                  : 'Collapse sidebar'
-              }
-              aria-expanded={!sidebarCollapsed}
-              onClick={() => {
-                setSidebarCollapsed((collapsed) => !collapsed);
-              }}
-              {...stylex.props(styles.sidebarToggle)}
-            >
-              {sidebarCollapsed
-                ? <Menu size={22} />
-                : <X size={22} />}
-            </button>
-
-            <nav aria-label="Main">
+              {/* Shared navigation */}
 
               <div {...stylex.props(styles.group)}>
-
                 <NavItem
                   to="/blog"
                   icon={BookOpen}
@@ -860,68 +807,80 @@ export function Layout({
                 </NavItem>
 
                 <NavItem
-                  href={DONATE_URL}
+                  href="https://www.patreon.com/user?u=2903335&ty=p"
                   icon={Heart}
                   collapsed={sidebarCollapsed}
-                  onNavigate={closeSidebar}
                 >
                   {t('navigation.donate')}
                 </NavItem>
 
                 <NavItem
-                  href={CHAT_URL}
+                  href="https://matrix.to/#/#SpaceDock:52k.de"
                   icon={MessageCircle}
                   collapsed={sidebarCollapsed}
-                  onNavigate={closeSidebar}
                 >
                   {t('navigation.chat')}
                 </NavItem>
-
               </div>
 
-              {game && (
+              {/* Page-specific navigation */}
+
+              {pageMenu && (
                 <>
+                  <div {...stylex.props(styles.divider)} />
+
                   <div {...stylex.props(styles.group)}>
 
-                    <NavItem
-                      to={luckyDipTo}
-                      icon={Dice5}
-                      collapsed={sidebarCollapsed}
-                      onNavigate={closeSidebar}
-                    >
-                      Lucky dip
-                    </NavItem>
+                    {!sidebarCollapsed && (
+                      <h2 {...stylex.props(styles.groupLabel)}>
+                        {pageMenu.title}
+                      </h2>
+                    )}
 
+                    {pageMenu.items.map(item => (
+                      <NavItem
+                        key={item.id}
+                        to={item.to}
+                        icon={item.icon}
+                        active={item.active}
+                        collapsed={sidebarCollapsed}
+                        onNavigate={closeSidebar}
+                      >
+                        {item.label}
+                      </NavItem>
+                    ))}
                   </div>
-
-                  {categories.length > 0 && (
-                    <div {...stylex.props(styles.group)}>
-
-                      {!sidebarCollapsed && (
-                        <h2 {...stylex.props(styles.groupLabel)}>
-                          Categories
-                        </h2>
-                      )}
-
-                      {categories.map((c) => (
-                        <NavItem
-                          key={c.id}
-                          to={c.to}
-                          icon={Layers}
-                          collapsed={sidebarCollapsed}
-                          active={c.id === currentCategory?.id}
-                          onNavigate={closeSidebar}
-                        >
-                          {c.name}
-                        </NavItem>
-                      ))}
-
-                    </div>
-                  )}
                 </>
               )}
 
             </nav>
+
+            {/* Collapse control */}
+
+            <div {...stylex.props(styles.sidebarFooter)}>
+              <button
+                type="button"
+                aria-label={
+                  sidebarCollapsed
+                    ? 'Expand sidebar'
+                    : 'Collapse sidebar'
+                }
+                aria-expanded={!sidebarCollapsed}
+                onClick={() => {
+                  setSidebarCollapsed(c => !c);
+                }}
+                {...stylex.props(styles.sidebarToggle)}
+              >
+                {sidebarCollapsed
+                  ? <ChevronRight size={20} />
+                  : <ChevronLeft size={20} />}
+
+                {!sidebarCollapsed && (
+                  <span>Collapse</span>
+                )}
+              </button>
+            </div>
+
           </div>
         </aside>
 
@@ -933,7 +892,7 @@ export function Layout({
             sidebarCollapsed && styles.mainCollapsed,
           )}
         >
-          <Outlet />
+          <Outlet context={outletContext} />
         </main>
 
       </div>
@@ -941,7 +900,6 @@ export function Layout({
       {/* Footer */}
 
       <footer {...stylex.props(styles.footer)}>
-
         <a
           href="https://github.com/KSP-SpaceDock/SpaceDock"
           {...stylex.props(styles.footerLink)}
@@ -983,7 +941,6 @@ export function Layout({
         >
           IRC
         </a>
-
       </footer>
 
     </div>
