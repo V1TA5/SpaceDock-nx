@@ -16,6 +16,17 @@ COPY docs/docs-site/ .
 RUN npm run build
 
 
+# Download Scalar UI for OpenAPI spec
+FROM node:22-alpine AS scalar
+
+WORKDIR /app/scalar
+
+# Install Scalar CLI
+RUN npm install -g @scalar/cli
+
+# Build Scalar UI
+RUN scalar build --input http://placeholder --output /app/scalar/dist
+
 # Build Sphinx Python docs
 FROM python:3.12-slim AS sphinx
 
@@ -57,6 +68,8 @@ COPY --from=build /app/docs-site/dist /usr/share/nginx/html
 COPY --from=sphinx /app/sphinx/_build/html /usr/share/nginx/html/api-docs
 # Copy TypeDoc frontend docs
 COPY --from=sphinx /app/frontend/dist/docs /usr/share/nginx/html/typedoc
+# Copy Scalar UI for OpenAPI spec
+COPY --from=scalar /app/scalar/dist /usr/share/nginx/html/openapi
 # Nginx config for docs
 COPY docs/nginx.conf /etc/nginx/conf.d/default.conf
 

@@ -67,6 +67,17 @@ app.session_interface = OnlyLoggedInSessionInterface()
 app.jinja_env.filters['markdown'] = lambda md: Markup(markdown_renderer.convert(md))
 login_manager = LoginManager(app)
 
+# Initialize Flask-Smorest for OpenAPI spec generation
+from flask_smorest import Api, Blueprint
+api_smorest = Api(app)
+
+@app.route('/openapi.json')
+def openapi_spec():
+    """Return the OpenAPI specification as JSON."""
+    spec = api_smorest.spec.to_dict()
+    from flask import jsonify
+    return jsonify(spec)
+
 prof_dir = _cfg('profile-dir')
 if prof_dir:
     log_if_longer = _cfg('profile-threshold-ms')

@@ -37,3 +37,6 @@ opentelemetry-sdk
 opentelemetry-exporter-otlp
 opentelemetry-instrumentation-flask
 opentelemetry-instrumentation-requests
+flask-smorest
+marshmallow
+apispec

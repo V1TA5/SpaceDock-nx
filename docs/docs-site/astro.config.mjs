@@ -17,6 +17,7 @@ export default defineConfig({
           items: [
             { label: 'Getting Started', link: '/getting-started/' },
             { label: 'API Reference', link: '/api/' },
+            { label: 'OpenAPI Spec', link: '/openapi/' },
             { label: 'Components', link: '/components/' },
             {
               label: 'Architecture',
