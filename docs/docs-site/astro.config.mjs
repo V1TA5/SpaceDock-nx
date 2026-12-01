@@ -44,6 +44,8 @@ export default defineConfig({
             },
             { label: 'Matomo Integration', link: '/matomo-integration/' },
             { label: 'Testing', link: '/testing/' },
+            { label: 'Configuration Reference', link: '/configuration/' },
+            { label: 'Database Schema', link: '/database-schema/' },
           ],
         },
         {
