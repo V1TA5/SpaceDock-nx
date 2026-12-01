@@ -18,11 +18,41 @@ export default defineConfig({
             { label: 'Getting Started', link: '/getting-started/' },
             { label: 'API Reference', link: '/api/' },
             { label: 'Components', link: '/components/' },
+            {
+              label: 'Architecture',
+              items: [
+                { label: 'System Architecture', link: '/architecture/system/' },
+                { label: 'Backend Architecture', link: '/architecture/backend/' },
+                { label: 'Frontend Architecture', link: '/architecture/frontend/' },
+              ],
+            },
+            {
+              label: 'Frontend',
+              items: [
+                { label: 'Development Guide', link: '/frontend-development/' },
+                { label: 'Frontend Stack', link: '/frontend-stack/' },
+                { label: 'Frontend Performance', link: '/frontend-performance/' },
+                { label: 'Migration Guide', link: '/frontend-migration/' },
+              ],
+            },
+            {
+              label: 'Deployment',
+              items: [
+                { label: 'Production Deployment', link: '/deployment/' },
+                { label: 'Docker Swarm', link: '/deployment-swarm/' },
+              ],
+            },
+            { label: 'Matomo Integration', link: '/matomo-integration/' },
+            { label: 'Testing', link: '/testing/' },
           ],
         },
         {
           label: 'Python API',
           link: '/api-docs/'
+        },
+        {
+          label: 'TypeScript Docs',
+          link: '/typedoc/'
         }
       ],
       social: [
