@@ -1,0 +1,11 @@
+{
+  "entryPoints": ["src/**/*"],
+  "out": "dist/docs",
+  "name": "SpaceDock Frontend API",
+  "excludePrivate": true,
+  "excludeProtected": true,
+  "hideGenerator": true,
+  "theme": "default",
+  "tsconfig": "tsconfig.json",
+  "skipErrorChecking": true
+}

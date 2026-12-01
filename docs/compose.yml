@@ -1,0 +1,25 @@
+# ==========================================
+# SPACEDOCK - DOCUMENTATION SERVICES
+# Sub-compose for docs site
+# ==========================================
+
+services:
+  docs:
+    image: spacedock_docs
+    build:
+      context: ../
+      dockerfile: docs/Dockerfile
+    ports:
+      - "0.0.0.0:8002:8001"
+    depends_on: []
+    restart: unless-stopped
+    networks:
+      - spacedock-net
+
+# ==========================================
+# NETWORKS
+# ==========================================
+
+networks:
+  spacedock-net:
+    external: true

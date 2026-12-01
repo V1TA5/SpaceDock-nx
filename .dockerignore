@@ -9,6 +9,7 @@ spacedock-db.bak
 !frontend/*.json
 !frontend/*.sh
 !frontend/.*rc
+!frontend/src
 !frontend/Dockerfile
 !frontend/.*conf
 
@@ -16,6 +17,8 @@ spacedock-db.bak
 !templates
 !spacedock
 !spacedock.py
+
+!docs
 
 !setup.py
 !requirements*.txt

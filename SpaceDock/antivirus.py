@@ -7,7 +7,7 @@ import pyclamd
 
 from .config import _cfg, _cfgi, site_logger
 from .objects import User
-from .email import send_mod_locked
+from .spacedock_emails import send_mod_locked
 from .notification import send_change_notifications
 
 clam_daemon = None
