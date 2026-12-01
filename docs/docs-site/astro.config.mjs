@@ -46,6 +46,11 @@ export default defineConfig({
             { label: 'Testing', link: '/testing/' },
             { label: 'Configuration Reference', link: '/configuration/' },
             { label: 'Database Schema', link: '/database-schema/' },
+            { label: 'Observability Stack', link: '/observability/' },
+            { label: 'Doc System', link: '/doc-system/' },
+            { label: 'Contributing', link: '/contributing/' },
+            { label: 'FAQ', link: '/faq/' },
+            { label: 'Changelog', link: '/changelog/' },
           ],
         },
         {
