@@ -17,6 +17,7 @@ from .database import Base
 
 
 class Following(Base):  # type: ignore
+    """Represents a user following a mod for autoupdate notifications."""
     __tablename__ = 'mod_followers'
     __table_args__ = (
         PrimaryKeyConstraint('user_id', 'mod_id', name='pk_mod_followers'),
@@ -39,6 +40,7 @@ class Following(Base):  # type: ignore
         self.send_autoupdate = send_autoupdate if send_autoupdate is not None else True  # type: ignore
 
 class Featured(Base):  # type: ignore
+    """Represents a featured mod displayed on the homepage."""
     __tablename__ = 'featured'
     id = Column(Integer, primary_key=True)
     mod_id = Column(Integer, ForeignKey('mod.id', ondelete='CASCADE'))
@@ -51,6 +53,7 @@ class Featured(Base):  # type: ignore
 
 
 class BlogPost(Base):  # type: ignore
+    """A blog post with rich text content and author information."""
     __tablename__ = 'blog'
     id = Column(Integer, primary_key=True)
     title = Column(Unicode(1024))
@@ -65,6 +68,16 @@ class BlogPost(Base):  # type: ignore
 
 
 class User(Base):  # type: ignore
+    """
+Core user model with authentication, profile, and admin settings.
+
+Fields:
+    username: Unique username
+    email: User's email address
+    password: BCrypt hashed password
+    is_active: Account activation status
+    is_admin: Admin privilege flag
+    """
     __tablename__ = 'user'
     id = Column(Integer, primary_key=True)
     username = Column(String(128), nullable=False, index=True)
@@ -145,6 +158,7 @@ class User(Base):  # type: ignore
 
 
 class UserAuth(Base):  # type: ignore
+    """OAuth authentication provider association for a user."""
     __tablename__ = 'user_auth'
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, nullable=False, index=True)
@@ -157,6 +171,7 @@ class UserAuth(Base):  # type: ignore
 
 
 class Publisher(Base):  # type: ignore
+    """Organization or company that publishes mods."""
     __tablename__ = 'publisher'
     id = Column(Integer, primary_key=True)
     name = Column(Unicode(1024))
@@ -175,6 +190,16 @@ class Publisher(Base):  # type: ignore
 
 
 class Game(Base):  # type: ignore
+    """
+Video game with version tracking and modding support.
+
+Fields:
+    name: Game title
+    slug: URL-friendly identifier
+    image: Thumbnail image hash
+    background: Background image hash
+    homepage: Official website URL
+    """
     __tablename__ = 'game'
     id = Column(Integer, primary_key=True)
     name = Column(Unicode(1024), index=True)
@@ -244,6 +269,7 @@ class Game(Base):  # type: ignore
 
 
 class GameModCategory(Base):  # type: ignore
+    """Association table linking games to their mod categories."""
     __tablename__ = 'game_mod_category'
 
     game_id = Column(Integer, ForeignKey('game.id', ondelete='CASCADE'), primary_key=True)
@@ -260,6 +286,7 @@ class GameModCategory(Base):  # type: ignore
     category = relationship('ModCategory')
 
 class ModCategory(Base):  # type: ignore
+    """Mod category for organizing mods within a game."""
     __tablename__ = 'mod_category'
 
     id = Column(Integer, primary_key=True, autoincrement=True)
@@ -272,6 +299,16 @@ class ModCategory(Base):  # type: ignore
 
 
 class Mod(Base):  # type: ignore
+    """
+A mod with versioning, download tracking, and categorization.
+
+Fields:
+    name: Mod name
+    description: Rich text description
+    license: License identifier
+    is_active: Publication status
+    downloads: Total download count
+    """
     __tablename__ = 'mod'
     id = Column(Integer, primary_key=True)
     created = Column(DateTime, default=datetime.now, index=True)
@@ -358,6 +395,7 @@ class Mod(Base):  # type: ignore
 
 
 class Notification(Base):  # type: ignore
+    """Definition of a notification type (email, in-app, etc.)."""
     __tablename__ = 'notification'
     id = Column(Integer, primary_key=True)
     name = Column(Unicode(1024), nullable=False)
@@ -388,6 +426,7 @@ class Notification(Base):  # type: ignore
 
 
 class EnabledNotification(Base):  # type: ignore
+    """User's enabled notification preferences per mod."""
     __tablename__ = 'enablednotification'
     id = Column(Integer, primary_key=True)
     notification_id = Column(
@@ -413,6 +452,7 @@ class EnabledNotification(Base):  # type: ignore
 
 
 class ModList(Base):  # type: ignore
+    """Curated list of mods shared with other users."""
     __tablename__ = 'modlist'
     id = Column(Integer, primary_key=True)
     created = Column(DateTime, default=datetime.now, index=True)
@@ -461,6 +501,7 @@ class ModList(Base):  # type: ignore
 
 
 class ModListItem(Base):  # type: ignore
+    """Association table linking mods to mod lists."""
     __tablename__ = 'modlistitem'
     id = Column(Integer, primary_key=True)
     mod_id = Column(Integer, ForeignKey('mod.id', ondelete='CASCADE'), nullable=False)
@@ -483,6 +524,7 @@ class ModListItem(Base):  # type: ignore
 
 
 class SharedAuthor(Base):  # type: ignore
+    """Shared authorship of a mod by multiple users."""
     __tablename__ = 'sharedauthor'
     id = Column(Integer, primary_key=True)
     mod_id = Column(Integer, ForeignKey('mod.id', ondelete='CASCADE'))
@@ -496,6 +538,7 @@ class SharedAuthor(Base):  # type: ignore
 
 
 class DownloadEvent(Base):  # type: ignore
+    """Record of a mod download event for analytics."""
     __tablename__ = 'downloadevent'
     id = Column(Integer, primary_key=True)
     mod_id = Column(Integer, ForeignKey('mod.id', ondelete='CASCADE'))
@@ -521,6 +564,7 @@ class DownloadEvent(Base):  # type: ignore
 
 
 class FollowEvent(Base):  # type: ignore
+    """Record of a user following a mod for analytics."""
     __tablename__ = 'followevent'
     id = Column(Integer, primary_key=True)
     mod_id = Column(Integer, ForeignKey('mod.id', ondelete='CASCADE'))
@@ -538,6 +582,7 @@ class FollowEvent(Base):  # type: ignore
 
 
 class ReferralEvent(Base):  # type: ignore
+    """Record of a mod referral from external source for analytics."""
     __tablename__ = 'referralevent'
     id = Column(Integer, primary_key=True)
     mod_id = Column(Integer, ForeignKey('mod.id', ondelete='CASCADE'))
@@ -555,6 +600,15 @@ class ReferralEvent(Base):  # type: ignore
 
 
 class ModVersion(Base):  # type: ignore
+    """
+A specific version of a mod with download metadata.
+
+Fields:
+    version: Version string
+    description: Version-specific description
+    download_url: Direct download link
+    download_count: Download count for this version
+    """
     __tablename__ = 'modversion'
     id = Column(Integer, primary_key=True)
     mod_id = Column(Integer, ForeignKey('mod.id', ondelete='CASCADE'))
@@ -602,6 +656,7 @@ class ModVersion(Base):  # type: ignore
 
 
 class Media(Base):  # type: ignore
+    """Stored media file (image, etc.) with hash-based deduplication."""
     __tablename__ = 'media'
     id = Column(Integer, primary_key=True)
     mod_id = Column(Integer, ForeignKey('mod.id', ondelete='CASCADE'))
@@ -615,6 +670,7 @@ class Media(Base):  # type: ignore
 
 
 class GameVersion(Base):
+    """A specific version of a game for compatibility tracking."""
     __tablename__ = 'gameversion'
 
     id = Column(Integer, primary_key=True)

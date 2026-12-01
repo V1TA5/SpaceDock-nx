@@ -69,6 +69,20 @@ login_manager = LoginManager(app)
 
 # Initialize Flask-Smorest for OpenAPI spec generation
 from flask_smorest import Api, Blueprint
+
+app.config.update(
+    # API metadata
+    API_TITLE="SpaceDock API",
+    API_VERSION="1.0.0",
+
+    # OpenAPI specification
+    OPENAPI_VERSION="3.2.1",
+
+    # OpenAPI JSON endpoint
+    OPENAPI_URL_PREFIX="/docs",
+    OPENAPI_JSON_PATH="/openapi.json",
+)
+
 api_smorest = Api(app)
 
 @app.route('/openapi.json')

@@ -9,8 +9,7 @@ https://SpaceDock.info
 Please see [CONTRIBUTING.md](./CONTRIBUTING.md)
 
 ## Installation
-
-This describes a bare-metal setup. For a local development setup using Docker, see https://github.com/KSP-SpaceDock/SpaceDock/wiki/Development-Guide#running-with-docker.
+This describes a bare-metal setup. For a local development setup using Docker, run `docker compose -f docker-compose.yml up --build`.
 
 Quick overview:
 
@@ -35,7 +34,6 @@ You'll need these things:
 
 Use the packages your OS provides, or build them from source.
 For an up to date NodeJS distribution, see https://nodejs.org/en/download/current/
-and https://github.com/nodesource/distributions/blob/master/README.md
 
 ***For Redhat based distros***
 dnf install python3 python3-devel uwsgi python3-pip python3-virtualenv nodejs  npm postgresql redis
@@ -97,7 +95,10 @@ If you use systemd/spacedock.target or Docker, this will be done automatically f
 
 **Frontend**
 
-    $ ./build-frontend.sh
+Build the frontend with Docker:
+```bash
+docker compose -f docker-compose.yml up --build frontend
+```
 
 **Configure SpaceDock**
 
@@ -124,9 +125,8 @@ want to run the site for development, you can source the virtualenv and run
     python app.py
 
 To run it in production, you probably want to use gunicorn behind an nginx proxy.
-There's a sample nginx config in the configs/ directory here, but you'll probably
-want to tweak it to suit your needs. Here's how you can run gunicorn, put this in
-your init scripts:
+There are nginx configs in the `docs/` and `frontend/` directories.
+Here's how you can run gunicorn, put this in your init scripts:
 
     /path/to/SpaceDock/bin/gunicorn app:app -b 127.0.0.1:8000
 
@@ -280,3 +280,34 @@ The conftest.py provides fixtures:
 
 - `clean_db` - drops, recreates, and populates database
 - `client` - Flask test client
+
+## Data Models
+
+SpaceDock uses SQLAlchemy ORM with the following core models:
+
+- **User**: Authentication, profile, admin settings
+- **Mod**: Game mod with versioning, download tracking
+- **ModVersion**: Specific version of a mod with download metadata
+- **Game**: Video game with version tracking
+- **GameVersion**: Specific version of a game
+- **ModCategory**: Category for organizing mods within a game
+- **Publisher**: Organization that publishes mods
+- **Following**: User following a mod for autoupdate notifications
+- **Featured**: Featured mod for homepage display
+- **BlogPost**: Blog post with rich text content
+- **ModList**: Curated list of mods (pack)
+- **DownloadEvent/FollowEvent/ReferralEvent**: Analytics tracking
+
+See [SpaceDock/objects.py](SpaceDock/objects.py) for model definitions.
+
+## API Structure
+
+The REST API uses Flask-Smorest for OpenAPI spec generation. Key endpoints:
+
+- `/api/game/all` - List all games
+- `/api/game/<id>/<category>/browse/all` - Browse mods
+- `/api/game/<id>/<category>/<mod_id>` - Get mod info
+- `/api/game/<id>/<category>/<mod_id>/version/all` - List versions
+- `/api/user/login` - Authenticate
+
+OpenAPI spec available at `/openapi.json`.

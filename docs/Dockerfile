@@ -16,16 +16,23 @@ COPY docs/docs-site/ .
 RUN npm run build
 
 
-# Download Scalar UI for OpenAPI spec
+# Create static Scalar API reference page
 FROM node:22-alpine AS scalar
 
 WORKDIR /app/scalar
 
-# Install Scalar CLI
-RUN npm install -g @scalar/cli
-
-# Build Scalar UI
-RUN scalar build --input http://placeholder --output /app/scalar/dist
+RUN mkdir -p /app/scalar/dist && \
+    cat > /app/scalar/dist/index.html << 'EOF'
+<!DOCTYPE html>
+<html>
+<head><title>SpaceDock API</title></head>
+<body>
+  <div id="api-reference"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.20.2/browser/standalone.min.js"></script>
+  <script>Scalar.createApiReference(document.getElementById('api-reference'), { spec: { url: '/api/openapi.json' } });</script>
+</body>
+</html>
+EOF
 
 # Build Sphinx Python docs
 FROM python:3.12-slim AS sphinx

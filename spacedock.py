@@ -1197,7 +1197,7 @@ def populate_database(
             )
 
         first_game_version = game_versions[0]
-
+        db.refresh(user)
         earliest = max(
             user.created,
             game.created,

@@ -339,5 +339,5 @@ console.log(window.matomo.getConfig());
 ## Resources
 
 - Matomo Documentation: https://matomo.org/docs/
-- Matomo API Reference: https://developer.matomo.org/api-reference/
+- Matomo API Reference: https://developer.matomo.org/api-reference
 - Matomo JavaScript Tracker: https://developer.matomo.org/api-reference/tracker-javascript
