@@ -40,7 +40,7 @@ const cardStyles = stylex.create({
 export function Card({ title, subtitle, image, children, onClick }: CardProps) {
   return (
     <div {...stylex.props(cardStyles.base)} onClick={onClick}>
-      {image && <img {...stylex.props(cardStyles.image)} src={image} alt={title} />}
+      {image && <img {...stylex.props(cardStyles.image)} src={image} alt={title} loading="lazy" />}
       <div {...stylex.props(cardStyles.content)}>
         {title && <h3 {...stylex.props(cardStyles.title)}>{title}</h3>}
         {subtitle && <p {...stylex.props(cardStyles.subtitle)}>{subtitle}</p>}

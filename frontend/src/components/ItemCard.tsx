@@ -96,6 +96,7 @@ export function ItemCard({ to, image, title, version, gameVersion, description, 
         <img
           src={image || fallbackThumbnail}
           alt={title}
+          loading="lazy"
           {...stylex.props(styles.image)}
         />
         {version && (

@@ -17,6 +17,7 @@ Docker Swarm (3 nodes - Backend, API, DB)
 ### Layer 1: Browser Client (Frontend Application)
 
 #### Progressive Web App (PWA)
+**Status:** Implemented. Manifest and icons added for home screen shortcut. No service worker.
 ```html
 <!-- Add to all pages -->
 <link rel="manifest" href="/manifest.json" />
@@ -24,6 +25,7 @@ Docker Swarm (3 nodes - Backend, API, DB)
 ```
 
 #### Service Worker Caching
+**Status:** Not implemented. Adds complexity for marginal benefit with frequent content changes.
 ```javascript
 // sw.js - Register service worker
 if ('serviceWorker' in navigator) {
@@ -32,6 +34,7 @@ if ('serviceWorker' in navigator) {
 ```
 
 #### Resource Hints
+**Status:** Partially implemented. API is same-origin (/api), so preconnect not needed. Preload hints for initial CSS/JS handled by Vite build.
 ```html
 <!-- Preload critical resources -->
 <link rel="preload" href="/critical/app.css" as="style" />
@@ -41,6 +44,7 @@ if ('serviceWorker' in navigator) {
 ```
 
 #### Above-the-Fold Optimization
+**Status:** Not implemented. Low value with StyleX atomic CSS — initial bundle already small.
 ```html
 <!-- Critical CSS inline -->
 <style>
@@ -54,6 +58,12 @@ if ('serviceWorker' in navigator) {
 ```
 
 #### Critical Path Optimization
+#### Image Lazy Loading
+**Status:** Implemented. Added `loading="lazy"` to Card and ItemCard components.
+```html
+<img src="/path/to/image.jpg" alt="Description" loading="lazy" />
+```
+**Status:** Not implemented. Vite handles code splitting and deferral automatically.
 ```javascript
 // Load above-the-fold JS immediately
 <script src="/critical/app.js"></script>
@@ -63,6 +73,7 @@ if ('serviceWorker' in navigator) {
 ```
 
 ### Layer 2: CDN (Apache Traffic Server)
+**Status:** Not applicable. No CDN in current architecture.
 
 #### Cache Headers
 ```nginx
@@ -95,6 +106,7 @@ server {
 ```
 
 #### Conditional Caching
+**Status:** Not applicable. No CDN in current architecture.
 ```nginx
 # Use ETags for conditional requests
 add_header ETag '"v1"';
@@ -102,6 +114,7 @@ add_header Last-Modified "Wed, 01 Jan 2025 00:00:00 GMT";
 ```
 
 ### Layer 3: Traefik Load Balancer
+**Status:** Not applicable. No Traefik in current architecture.
 
 #### Traefik Labels for Caching
 ```yaml
@@ -112,6 +125,7 @@ labels:
 ```
 
 #### Rate Limiting
+**Status:** Not applicable. No Traefik in current architecture.
 ```yaml
 labels:
   - traefik.http.middlewares.ratelimit.rateLimit.average=100
@@ -119,6 +133,7 @@ labels:
 ```
 
 ### Layer 4: Docker Swarm Backend
+**Status:** Not applicable. Single-node Docker Compose, not Swarm.
 
 #### Multi-Stage Builds
 ```dockerfile
@@ -138,6 +153,7 @@ CMD ["node", "server.js"]
 ```
 
 #### Shared Volumes for Asset Loading
+**Status:** Not applicable. Single-node Docker Compose, not Swarm.
 ```yaml
 # In docker-compose-prod.yml
 services:
@@ -147,6 +163,7 @@ services:
 ```
 
 #### Health Check Optimization
+**Status:** Not implemented. Low priority.
 ```yaml
 healthcheck:
   test: ["CMD", "curl", "-f", "http://localhost:9998/"]
@@ -156,6 +173,7 @@ healthcheck:
 ```
 
 ## Performance Testing
+**Status:** Not implemented. No Lighthouse CI integration.
 
 ### Lighthouse CI Integration
 ```json
@@ -193,6 +211,7 @@ healthcheck:
 | Progressive Loading | 20-30% faster Time to Interactive |
 
 ## Implementation Priority
+**Status:** Priorities updated to match current architecture (no CDN, no Swarm, no Traefik).
 
 1. **High Impact, Low Effort:**
    - Service Worker caching
