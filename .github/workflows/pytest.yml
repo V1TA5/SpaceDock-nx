@@ -1,28 +1,67 @@
-name: PyTest
+name: Run Pytest
 
 on:
-- push
-- pull_request
+  push:
+    branches: [master]
+    paths:
+      - 'SpaceDock/**'
+      - 'requirements-backend.txt'
+  pull_request:
+    branches: [master]
+    paths:
+      - 'SpaceDock/**'
+      - 'requirements-backend.txt'
+  workflow_dispatch:
 
 jobs:
-  build:
+  test-backend:
     runs-on: ubuntu-latest
-    name: PyTest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: spacedock
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: spacedock
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+
     steps:
-    - uses: actions/checkout@v5
-    - name: Set up Python
-      uses: actions/setup-python@v7
-      with:
-        python-version: '3.12'
-    - name: Install Dependencies
-      run: |
-        pip install -r requirements-backend.txt
-        pip install -r requirements-tests.txt
-    - name: pytest
-      run: |
-        cp logging.ini.example logging.ini
-        cp config.ini.example config.ini
-        sed -i 's|connection-string=.*|connection-string=sqlite:///test.db|' config.ini
-        python3 spacedock database initialize --force
-        python3 spacedock database populate --test
-        python3 -m pytest -v tests/
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements-backend.txt
+          pip install pytest pytest-cov
+
+      - name: Set up environment
+        run: |
+          export CONNECTION_STRING="postgresql://postgres:spacedock@localhost:5432/spacedock"
+          export REDIS_CONNECTION="redis://localhost:6379/0"
+          export SECRET_KEY="test-secret-key"
+          export DOMAIN="localhost"
+
+      - name: Run tests
+        run: |
+          cd SpaceDock
+          pytest -v --cov=SpaceDock --cov-report=xml
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v3
+        with:
+          files: SpaceDock/coverage.xml
