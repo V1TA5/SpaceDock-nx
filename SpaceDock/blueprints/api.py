@@ -54,6 +54,7 @@ SOURCE_USER_REPO_PATTERN = re.compile(
 # =============================================================================
 
 def user_info(user: User) -> Dict[str, Any]:
+    """Serialize user object to API response dict."""
     return {
         "username": user.username,
         "description": user.description,
@@ -65,6 +66,7 @@ def user_info(user: User) -> Dict[str, Any]:
 
 
 def mod_info(mod: Mod) -> Dict[str, Any]:
+    """Serialize mod object to API response dict."""
     return {
         "name": mod.name,
         "id": mod.id,
@@ -86,6 +88,7 @@ def mod_info(mod: Mod) -> Dict[str, Any]:
 
 
 def version_info(mod: Mod, version: ModVersion) -> Dict[str, Any]:
+    """Serialize mod version object to API response dict."""
     return {
         "friendly_version": version.friendly_version,
         "game_version": version.gameversion.friendly_version,
@@ -101,6 +104,7 @@ def version_info(mod: Mod, version: ModVersion) -> Dict[str, Any]:
 
 
 def game_version_info(version: ModVersion) -> Dict[str, Any]:
+    """Serialize game version to API response dict."""
     return {
         "id": version.id,
         "friendly_version": version.friendly_version
@@ -108,6 +112,7 @@ def game_version_info(version: ModVersion) -> Dict[str, Any]:
 
 
 def game_info(game: Game) -> Dict[str, Any]:
+    """Serialize game object to API response dict."""
     return {
         "id": game.id,
         "name": game.name,
@@ -119,6 +124,7 @@ def game_info(game: Game) -> Dict[str, Any]:
 
 
 def publisher_info(publisher: Publisher) -> Dict[str, str]:
+    """Serialize publisher object to API response dict."""
     return {
         "id": publisher.id,
         "name": publisher.name,
@@ -129,6 +135,7 @@ def publisher_info(publisher: Publisher) -> Dict[str, str]:
 
 
 def pack_info(pack: ModList) -> Dict[str, Any]:
+    """Serialize mod list/pack to API response dict."""
     return {
         "id": pack.id,
         "name": pack.name,
@@ -141,6 +148,7 @@ def pack_info(pack: ModList) -> Dict[str, Any]:
 
 
 def user_required(func: Callable[..., Any]) -> Callable[..., Any]:
+    """Decorator that requires user to be authenticated via session or OAuth."""
     @wraps(func)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         if not current_user or not current_user.is_authenticated:
@@ -231,6 +239,7 @@ def _get_modversion_paths(mod_name: str, friendly_version: str) -> Tuple[str, st
     return full_path, os.path.join(base_path, mod_name_sec)
 
 
+    """Serialize a list of mods to API response dicts."""
 def serialize_mod_list(mods: Iterable[Mod]) -> Iterable[Dict[str, Any]]:
     results = list()
     for mod in mods:
@@ -247,6 +256,7 @@ def serialize_mod_list(mods: Iterable[Mod]) -> Iterable[Dict[str, Any]]:
 @api.route("/api/game/all")
 @json_output
 def games_list() -> List[Dict[str, Any]]:
+    """List all available games. Returns array of game objects."""
     results = list()
     for game in Game.query:
         results.append(game_info(game))
@@ -256,6 +266,7 @@ def games_list() -> List[Dict[str, Any]]:
 @api.route("/api/game/<game_id>")
 @json_output
 def game_info_api(game_id: int) -> Dict[str, Any]:
+    """Get specific game info by ID."""
     game = Game.query.get(game_id)
     if not game:
         abort(json_response({'error': True, 'reason': 'Game not found.'}, 404))
@@ -265,6 +276,7 @@ def game_info_api(game_id: int) -> Dict[str, Any]:
 @api.route("/api/game/<game_id>/version/all")
 @json_output
 def gameversions_list(game_id: int) -> List[Dict[str, Any]]:
+    """List all versions for a specific game."""
     versions = GameVersion.query.filter_by(game_id=game_id).order_by(desc(GameVersion.id))
     results = list()
     for version in versions:
@@ -275,6 +287,7 @@ def gameversions_list(game_id: int) -> List[Dict[str, Any]]:
 @api.route("/api/game/<game_id>/category/all")
 @json_output
 def gamecategories_list(game_id: int) -> List[Dict[str, Any]]:
+    """List all categories for a specific game."""
     game = Game.query.get(game_id)
     if not game:
         abort(json_response({'error': True, 'reason': 'Game not found.'}, 404))
@@ -411,6 +424,7 @@ def game_filters(query: Query,  # type: ignore
 @api.route("/api/game/<game_id>/<category_stub>/browse/all")
 @json_output
 def browse(game_id: int, category_stub: str) -> Dict[str, Any]:
+    """Browse mods in a category with pagination."""
     per_page = request.args.get('count', 30)
     sort = request.args.get('sort')
     sort_order = request.args.get('order')
@@ -443,6 +457,7 @@ def browse(game_id: int, category_stub: str) -> Dict[str, Any]:
 @api.route("/api/game/<game_id>/<category_stub>/browse/new")
 @json_output
 def browse_new(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]]:
+    """List newest mods in a category."""
     query = Mod.query.filter(Mod.published == True)
     query = game_filters(query, game_id, None, None)
     query = query.order_by(desc(Mod.id))
@@ -453,6 +468,7 @@ def browse_new(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]]:
 @api.route("/api/game/<game_id>/<category_stub>/browse/top")
 @json_output
 def browse_top(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]]:
+    """List top rated mods in a category."""
     game = Game.query.get(game_id)
     mods, *_ = get_paginated_mods(ga=game)
     return serialize_mod_list(mods)
@@ -461,6 +477,7 @@ def browse_top(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]]:
 @api.route("/api/game/<game_id>/<category_stub>/browse/featured")
 @json_output
 def browse_featured(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]]:
+    """List featured mods in a category."""
     mods = Featured.query.join(Mod).filter(Mod.game_id == game_id) \
         .order_by(Featured.priority.desc())
     featured_mods = [f.mod for f in mods]
@@ -470,6 +487,7 @@ def browse_featured(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]
 @api.route("/api/game/<game_id>/<category_stub>/search/suggest")
 @json_output
 def typeahead_mod(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]]:
+    """Autocomplete search for mod names."""
     query = request.args.get('query', '')
     results = typeahead_mods(game_id, query)
     return serialize_mod_list(results)
@@ -478,6 +496,7 @@ def typeahead_mod(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]]:
 @api.route("/api/game/<game_id>/<category_stub>/search")
 @json_output
 def search_mod(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]]:
+    """Search mods by name in a category."""
     query = request.args.get('query', '')
     page = get_page()
     mods, total_pages = search_mods(game_id, query, page, 30)

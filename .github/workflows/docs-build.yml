@@ -1,0 +1,83 @@
+name: Docs Build
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  starlight:
+    runs-on: ubuntu-latest
+    name: Starlight Docs
+    steps:
+    - uses: actions/checkout@v5
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - name: Install Starlight dependencies
+      run: |
+        cd docs/docs-site
+        npm ci
+    - name: Build Starlight
+      run: |
+        cd docs/docs-site
+        npm run build
+    - name: Upload Starlight build
+      uses: actions/upload-artifact@v4
+      with:
+        name: starlight-docs
+        path: docs/docs-site/dist/
+
+  sphinx:
+    runs-on: ubuntu-latest
+    name: Sphinx API Docs
+    steps:
+    - uses: actions/checkout@v5
+    - name: Setup Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.12'
+    - name: Install Sphinx dependencies
+      run: |
+        pip install sphinx furo
+    - name: Install backend package
+      run: |
+        cp docs/spacedock_setup.py SpaceDock/setup.py
+        cd SpaceDock
+        pip install -e .
+        cd ..
+    - name: Build Sphinx docs
+      run: |
+        cd docs/sphinx
+        cp ../logging.ini .
+        sphinx-build -b html . _build/html
+    - name: Upload Sphinx build
+      uses: actions/upload-artifact@v4
+      with:
+        name: sphinx-docs
+        path: docs/sphinx/_build/html/
+
+  typedoc:
+    runs-on: ubuntu-latest
+    name: TypeDoc Frontend Docs
+    steps:
+    - uses: actions/checkout@v5
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - name: Install frontend dependencies
+      run: |
+        cd frontend
+        npm ci
+    - name: Build TypeDoc
+      run: |
+        cd frontend
+        npm run build:docs
+    - name: Upload TypeDoc build
+      uses: actions/upload-artifact@v4
+      with:
+        name: typedoc-docs
+        path: frontend/dist/docs/
