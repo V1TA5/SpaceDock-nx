@@ -12,7 +12,7 @@ const inputStyles = stylex.create({
     padding: '8px 12px',
     fontSize: 14,
     borderRadius: 4,
-    border: '1px solid #d1d5db',
+    border: 'none',
     outline: 'none',
     transition: 'border-color 0.2s, box-shadow 0.2s',
   },

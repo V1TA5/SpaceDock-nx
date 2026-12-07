@@ -1,4 +1,3 @@
-
 # ==========================================
 # SPACEDOCK - PYROSCOPE CONFIGURATION
 # Grafana Pyroscope 2.4.4
@@ -21,7 +20,6 @@ server:
 
 storage:
   backend: filesystem
-
   filesystem:
     directory: /var/lib/pyroscope
 
@@ -34,7 +32,6 @@ ingester:
     ring:
       kvstore:
         store: inmemory
-
       replication_factor: 1
 
 # ==========================================
@@ -43,3 +40,6 @@ ingester:
 
 analytics:
   reporting_enabled: false
+
+usage_stats:
+  enabled: false

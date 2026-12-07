@@ -130,7 +130,7 @@ export const themes = stylex.create({
     [colors.bg]: 'rgba(255, 255, 255, 1)',
     [colors.bgAlt]: 'rgba(245, 245, 245, 1)',
     [colors.surface]: 'rgba(255, 255, 255, 1)',
-    [colors.surfaceHover]: 'rgba(220, 220, 220, 1)',
+    [colors.surfaceHover]: 'rgba(255, 255, 255, 1)',
     [colors.bgIntense]: 'rgba(255, 255, 255, 1)',
 
     [colors.text]: 'rgba(51, 51, 51, 1)',

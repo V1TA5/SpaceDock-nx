@@ -216,30 +216,29 @@ const styles = stylex.create({
 
   // Sidebar
 
-sidebar: {
-  position: 'fixed',
-  top: DIMS.headerHeight,
-  left: 0,
-  bottom: 0,
-  width: DIMS.sidebarWidth,
-  height: `calc(100dvh - ${DIMS.headerHeight}px)`,
-  boxSizing: 'border-box',
-  padding: spacing.md,
-  backgroundColor: colors.bgAlt,
-  color: colors.text,
-  borderRight: `1px solid ${colors.borderStrong}`,
-  overflowY: 'auto',
-  overflowX: 'hidden',
-  overscrollBehavior: 'contain',
-  zIndex: 40,
-  transition: 'width 0.2s ease, transform 0.2s ease',
-  boxShadow: '2px 0 8px rgba(0,0,0,0.2)',
-
-  '@media (max-width: 768px)': {
-    transform: 'translateX(-100%)',
+  sidebar: {
+    position: 'fixed',
+    top: DIMS.headerHeight,
+    left: 0,
+    bottom: 0,
+    width: DIMS.sidebarWidth,
+    height: `calc(100dvh - ${DIMS.headerHeight}px)`,
+    boxSizing: 'border-box',
+    backgroundColor: colors.bgAlt,
+    color: colors.text,
+    borderRight: `1px solid ${colors.borderStrong}`,
+    overflowY: 'auto',
+    overflowX: 'hidden',
+    overscrollBehavior: 'contain',
+    zIndex: 40,
+    transition: 'width 0.2s ease, transform 0.2s ease',
     boxShadow: '2px 0 8px rgba(0,0,0,0.2)',
+
+    '@media (max-width: 768px)': {
+      transform: 'translateX(-100%)',
+      boxShadow: '2px 0 8px rgba(0,0,0,0.2)',
+    },
   },
-},
 
 sidebarCollapsed: {
   width: DIMS.sidebarCollapsedWidth,
@@ -454,7 +453,7 @@ sidebarOpen: {
 
   searchInput: {
     padding: `${spacing.xs}px ${spacing.sm}px`,
-    border: `1px solid ${colors.borderStrong}`,
+    border: 'none',
     borderRadius: radii.none,
     fontSize: fontSizes.body,
     width: 200,
@@ -639,6 +638,17 @@ export function Layout({
         )}
       >
         <div {...stylex.props(styles.headerLeft)}>
+          <Link
+            to="/"
+            aria-label="SpaceDock home"
+            {...stylex.props(styles.logoLink)}
+          >
+            <img
+              src="/logo.png"
+              alt="SpaceDock"
+              {...stylex.props(styles.logo)}
+            />
+          </Link>
 
           <button
             type="button"
@@ -652,17 +662,6 @@ export function Layout({
             {sidebarOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
 
-          <Link
-            to="/"
-            aria-label="SpaceDock home"
-            {...stylex.props(styles.logoLink)}
-          >
-            <img
-              src="/logo.png"
-              alt="SpaceDock"
-              {...stylex.props(styles.logo)}
-            />
-          </Link>
         </div>
 
         <div {...stylex.props(styles.headerRight)}>
