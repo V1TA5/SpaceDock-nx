@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import scoped_session, sessionmaker, declarative_base
 
 from .config import _cfg
@@ -37,10 +37,36 @@ def create_tables() -> None:
 
 
 def drop_tables() -> None:
-    """
-    Drops the database tables used by the service.
-    For this to work the database already created.
+    """Drop ORM tables before a deliberate development schema reset.
+
+    ``mod`` and ``modversion`` have a circular foreign-key relationship:
+    ``modversion.mod_id -> mod.id`` and ``mod.default_version_id ->
+    modversion.id``. The latter is marked ``use_alter=True`` in the ORM so
+    SQLAlchemy can create the cycle after both tables exist.
+
+    Existing development databases may have been created before that
+    constraint had the explicit name now present in the model (PostgreSQL
+    generated a different name, or the constraint may not have been created
+    yet). Calling ``MetaData.drop_all()`` directly then attempts to drop the
+    model's named constraint and PostgreSQL errors if that name is absent.
+
+    Drop the ``mod`` table first with PostgreSQL CASCADE. PostgreSQL removes
+    constraints that reference it but leaves the other tables intact. The
+    normal SQLAlchemy drop then removes the remaining ORM tables. This keeps
+    the intentional force-reset workflow while handling both old and new
+    local schema states.
     """
     # noinspection PyUnresolvedReferences
-    from . import objects
+    from . import objects  # noqa: F401
+
+    if engine.dialect.name == 'postgresql':
+        mod_table = Base.metadata.tables.get('mod')
+        if mod_table is not None:
+            preparer = engine.dialect.identifier_preparer
+            qualified_name = preparer.format_table(mod_table)
+            with engine.begin() as connection:
+                connection.execute(
+                    text(f'DROP TABLE IF EXISTS {qualified_name} CASCADE')
+                )
+
     Base.metadata.drop_all(engine)

@@ -1,75 +1,131 @@
+# Production Docker Swarm stack.
+# Deploy with scripts/deploy-prod.sh, which exports values from .env.prod.
+# Swarm ignores Compose build: directives and does not consume env_file, so
+# production application images must be built and pushed before deployment.
+
+x-app-environment: &app-environment
+  ENV: prod
+  ENVIRONMENT: prod
+  SITE_NAME: ${SITE_NAME:?Set SITE_NAME in .env.prod}
+  CAPTION: ${CAPTION:-A community modding site for Kerbal Space Program}
+  SUPPORT_MAIL: ${SUPPORT_MAIL:?Set SUPPORT_MAIL in .env.prod}
+  ACTIVATION_MAIL: ${ACTIVATION_MAIL:-}
+  SOURCE_CODE: ${SOURCE_CODE:-https://github.com/V1TA5/SpaceDock-nx}
+  SUPPORT_CHANNELS: ${SUPPORT_CHANNELS:-}
+  DONATION_LINK: ${DONATION_LINK:-}
+  DONATION_HEADER_LINK: ${DONATION_HEADER_LINK:-false}
+  REGISTRATION: ${REGISTRATION:-true}
+  KSP_GAME_ID: ${KSP_GAME_ID:-}
+  KSP2_GAME_ID: ${KSP2_GAME_ID:-}
+  THUMBNAIL_SIZE: ${THUMBNAIL_SIZE:-320x195}
+  THUMBNAIL_QUALITY: ${THUMBNAIL_QUALITY:-80}
+  PROTOCOL: ${PROTOCOL:-https}
+  DOMAIN: ${DOMAIN:?Set DOMAIN in .env.prod}
+  SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env.prod}
+  CDN_DOMAIN: ${CDN_DOMAIN:-}
+  CDN_INTERNAL: ${CDN_INTERNAL:-}
+  USE_X_ACCEL: ${USE_X_ACCEL:-false}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_TLS: ${SMTP_TLS:-true}
+  ERROR_TO: ${ERROR_TO:-}
+  ERROR_FROM: ${ERROR_FROM:-}
+  CONNECTION_STRING: ${CONNECTION_STRING:?Set URL-encoded CONNECTION_STRING in .env.prod}
+  REDIS_CONNECTION: ${REDIS_CONNECTION:?Set URL-encoded REDIS_CONNECTION in .env.prod}
+  STORAGE: /opt/spacedock/storage
+  HOOK_SECRET: ${HOOK_SECRET:-}
+  HOOK_REPOSITORY: ${HOOK_REPOSITORY:-V1TA5/SpaceDock-nx}
+  HOOK_BRANCH: ${HOOK_BRANCH:-alpha}
+  RESTART_COMMAND: ${RESTART_COMMAND:-}
+  PROJECT_WONDERFUL_ID: ${PROJECT_WONDERFUL_ID:-}
+  GOOGLE_ANALYTICS_ID: ${GOOGLE_ANALYTICS_ID:-}
+  GOOGLE_ANALYTICS_DOMAIN: ${GOOGLE_ANALYTICS_DOMAIN:-}
+  DISQUS_ID: ${DISQUS_ID:-}
+  PROFILE_DIR: ${PROFILE_DIR:-}
+  PROFILE_THRESHOLD_MS: ${PROFILE_THRESHOLD_MS:-}
+  REQUESTS_PER_PROFILE: ${REQUESTS_PER_PROFILE:-}
+  CLAMAV_HOST: clamav
+  CLAMAV_PORT: "3310"
+  CLAMAV_QUARANTINE_FOLDER: /opt/spacedock/storage/quarantine
+  CLAMAV_FAIL_OPEN: ${CLAMAV_FAIL_OPEN:-false}
+  TZ: UTC
+
 services:
   db:
-    image: postgres:11
+    image: ${POSTGRES_IMAGE:?Set POSTGRES_IMAGE to the exact image matching this data volume}
     environment:
-      - PGDATA=/var/lib/postgresql/data/pgdata
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
-      - POSTGRES_DB=spacedock
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env.prod}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.prod}
+      POSTGRES_DB: ${POSTGRES_DB:-spacedock}
     volumes:
       - spacedock-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     networks:
-      - spacedock-net
+      spacedock-net:
+        aliases: [db]
     deploy:
       replicas: 1
       placement:
         constraints:
           - node.role == manager
+          - node.labels.spacedock-data == true
       restart_policy:
         condition: on-failure
         delay: 5s
-        max_attempts: 3
+        max_attempts: 5
         window: 120s
       update_config:
-        order: start-first
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  adminer:
-    image: adminer:4
-    # Internal-only. Use an SSH/VPN tunnel; do not publish Adminer publicly.
-    networks:
-      - spacedock-net
-    deploy:
-      replicas: 1
-      placement:
-        constraints:
-          - node.role == manager
-      restart_policy:
-        condition: on-failure
-        delay: 5s
-        max_attempts: 3
-        window: 120s
+        order: stop-first
 
   redis:
-    image: redis:7.4-alpine
-    command: ["redis-server", "--appendonly", "yes"]
+    image: redis:8.12.1-alpine3.23
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.prod}
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.prod}
     volumes:
       - spacedock-redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$${REDIS_PASSWORD}\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
-      - spacedock-net
+      spacedock-net:
+        aliases: [redis]
     deploy:
       replicas: 1
       placement:
         constraints:
-          - node.role == worker
+          - node.role == manager
+          - node.labels.spacedock-data == true
       restart_policy:
         condition: on-failure
         delay: 5s
-        max_attempts: 3
+        max_attempts: 5
         window: 120s
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      update_config:
+        order: stop-first
 
   clamav:
-    image: clamav/clamav:latest
+    image: clamav/clamav:1.5.5-debian13-slim
     volumes:
-      - ./storage:/opt/spacedock/storage
+      - type: bind
+        source: ${SPACEDOCK_STORAGE_PATH:?Set SPACEDOCK_STORAGE_PATH to the shared storage path on all Swarm nodes}
+        target: /opt/spacedock/storage
+        read_only: true
     networks:
       - spacedock-net
     deploy:
@@ -80,125 +136,90 @@ services:
       restart_policy:
         condition: on-failure
         delay: 5s
-        max_attempts: 3
+        max_attempts: 5
         window: 120s
 
   backend:
-    image: spacedock_backend_prod
-    build:
-      context: ./
-      target: backend-prod
-      args:
-        ENVIRONMENT: production
+    image: ${SPACEDOCK_BACKEND_IMAGE:?Set SPACEDOCK_BACKEND_IMAGE to a pushed, version-tagged image}
     user: spacedock
     environment:
-      - FLASK_APP=SpaceDock.app:app
-      - FLASK_ENV=production
-      - FLASK_DEBUG=0
-      - CONNECTION_STRING=${CONNECTION_STRING:?Set CONNECTION_STRING}
-      - REDIS_CONNECTION=${REDIS_CONNECTION:-redis://redis:6379/0}
-      - ENV=production
-      - SECRET_KEY=${SECRET_KEY:?Set a unique SECRET_KEY}
-      - SMTP_HOST=${SMTP_HOST:-}
-      - SMTP_PORT=${SMTP_PORT:-}
-      - SMTP_USER=${SMTP_USER:-}
-      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
-      - SMTP_TLS=${SMTP_TLS:-false}
-      - SITE_NAME=${SITE_NAME:-Spacedock.Info}
-      - DOMAIN=${DOMAIN:?Set DOMAIN to the public application domain}
-      - PROTOCOL=${PROTOCOL:-https}
-      - HOOK_SECRET=${HOOK_SECRET:-}
-      - CLAMAV_HOST=clamav
-      - CLAMAV_PORT=3310
-      - CLAMAV_QUARANTINE_FOLDER=${CLAMAV_QUARANTINE_FOLDER:-/opt/spacedock/quarantine}
-      - SITE_NAME=${SITE_NAME:-Spacedock.Info}
-      - DOMAIN=${DOMAIN:?Set DOMAIN to the public application domain}
-      - PROTOCOL=${PROTOCOL:-https}
-    command: >
-      sh -c "spacedock database wait && spacedock database initialize && spacedock database migrate && uwsgi
-      --module SpaceDock.app:app
-      --master
-      --processes=16
-      --enable-threads
-      --http=0.0.0.0:9998
-      --vacuum
-      --die-on-term
-      --lazy-apps"
+      <<: *app-environment
+      FLASK_APP: SpaceDock.app:app
+      FLASK_ENV: production
+      FLASK_DEBUG: "0"
+      RUN_DB_MIGRATIONS: ${RUN_DB_MIGRATIONS:-false}
+      UWSGI_PROCESSES: ${UWSGI_PROCESSES:-4}
+    command:
+      - sh
+      - -ec
+      - >-
+        spacedock database wait;
+        if [ "$${RUN_DB_MIGRATIONS:-false}" = "true" ]; then
+          spacedock database initialize;
+          spacedock database migrate;
+        fi;
+        exec uwsgi --module SpaceDock.app:app --master
+        --processes=$${UWSGI_PROCESSES:-4} --enable-threads
+        --http=0.0.0.0:9998 --vacuum --die-on-term --lazy-apps
     volumes:
-      - ./storage:/opt/spacedock/storage
-    links:
-      - db
-      - celery
+      - type: bind
+        source: ${SPACEDOCK_STORAGE_PATH:?Set SPACEDOCK_STORAGE_PATH}
+        target: /opt/spacedock/storage
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9998/api/games', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     networks:
       - spacedock-net
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
     deploy:
+      # Keep one replica for initial migrations. After migration, set
+      # RUN_DB_MIGRATIONS=false and scale using `docker service scale`.
       replicas: 1
-      placement:
-        constraints:
-          - node.role == manager
       restart_policy:
         condition: on-failure
         delay: 5s
-        max_attempts: 3
+        max_attempts: 5
         window: 120s
       update_config:
         parallelism: 1
         delay: 10s
         order: stop-first
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9998/"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 15s
-    labels:
-      - traefik.enable=true
-      - traefik.http.routers.backend.rule=Host(`${API_HOST:?Set API_HOST}`)
-      - traefik.http.services.backend.loadbalancer.server.port=9998
+        failure_action: rollback
+      rollback_config:
+        parallelism: 1
+        order: stop-first
 
-  celery:
-    image: spacedock_celery
-    build:
-      context: ./
-      target: celery
-      args:
-        ENVIRONMENT: production
+  celery-worker:
+    image: ${SPACEDOCK_CELERY_IMAGE:?Set SPACEDOCK_CELERY_IMAGE to a pushed, version-tagged image}
     user: spacedock
     environment:
-      - CONNECTION_STRING=${CONNECTION_STRING:?Set CONNECTION_STRING}
-      - REDIS_CONNECTION=${REDIS_CONNECTION:-redis://redis:6379/0}
-      - ENV=production
-      - SMTP_HOST=${SMTP_HOST:-}
-      - SMTP_PORT=${SMTP_PORT:-}
-      - SMTP_USER=${SMTP_USER:-}
-      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
-      - SMTP_TLS=${SMTP_TLS:-false}
-      - SITE_NAME=${SITE_NAME:-Spacedock.Info}
-      - DOMAIN=${DOMAIN:?Set DOMAIN to the public application domain}
-      - PROTOCOL=${PROTOCOL:-https}
-    command: >
-      celery
-      -A SpaceDock.celery:app
-      worker
-      --loglevel=INFO
-    links:
-      - redis
+      <<: *app-environment
+      C_FORCE_ROOT: "false"
+    command:
+      - celery
+      - -A
+      - SpaceDock.celery:app
+      - worker
+      - --loglevel=INFO
+      - --concurrency=${CELERY_CONCURRENCY:-2}
+    volumes:
+      - type: bind
+        source: ${SPACEDOCK_STORAGE_PATH:?Set SPACEDOCK_STORAGE_PATH}
+        target: /opt/spacedock/storage
     networks:
       - spacedock-net
-    depends_on:
-      redis:
-        condition: service_healthy
     deploy:
       replicas: 2
       restart_policy:
         condition: on-failure
         delay: 5s
-        max_attempts: 3
+        max_attempts: 5
         window: 120s
       update_config:
         parallelism: 1
@@ -206,90 +227,163 @@ services:
         order: start-first
 
   celery-beat:
-    image: spacedock_celery
-    build:
-      context: ./
-      target: celery
-      args:
-        ENVIRONMENT: production
+    image: ${SPACEDOCK_CELERY_IMAGE:?Set SPACEDOCK_CELERY_IMAGE}
     user: spacedock
     environment:
-      - CONNECTION_STRING=${CONNECTION_STRING:?Set CONNECTION_STRING}
-      - REDIS_CONNECTION=${REDIS_CONNECTION:-redis://redis:6379/0}
-      - ENV=production
-      - SMTP_HOST=${SMTP_HOST:-}
-      - SMTP_PORT=${SMTP_PORT:-}
-      - SMTP_USER=${SMTP_USER:-}
-      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
-      - SMTP_TLS=${SMTP_TLS:-false}
+      <<: *app-environment
     command:
       - celery
       - -A
       - SpaceDock.celery:app
       - beat
       - --loglevel=INFO
-    links:
-      - redis
+      - --schedule=/tmp/celerybeat-schedule
     networks:
       - spacedock-net
-    depends_on:
-      redis:
-        condition: service_healthy
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 5
+        window: 120s
+      update_config:
+        order: stop-first
+
+
+  matomo-db:
+    image: mariadb:11.4.12
+    environment:
+      MARIADB_DATABASE: ${MATOMO_DB_NAME:-matomo}
+      MARIADB_USER: ${MATOMO_DB_USER:-matomo}
+      MARIADB_PASSWORD: ${MATOMO_DB_PASSWORD:?Set MATOMO_DB_PASSWORD in .env.prod}
+      MARIADB_ROOT_PASSWORD: ${MATOMO_DB_ROOT_PASSWORD:?Set MATOMO_DB_ROOT_PASSWORD in .env.prod}
+    volumes:
+      - matomo-db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - spacedock-net
     deploy:
       replicas: 1
       placement:
         constraints:
           - node.role == manager
+          - node.labels.spacedock-data == true
       restart_policy:
         condition: on-failure
         delay: 5s
-        max_attempts: 3
+        max_attempts: 5
+        window: 120s
+      update_config:
+        order: stop-first
+
+  matomo:
+    image: matomo:6.0.0-apache
+    environment:
+      MATOMO_DATABASE_HOST: matomo-db
+      MATOMO_DATABASE_ADAPTER: MYSQLI
+      MATOMO_DATABASE_TABLES_PREFIX: matomo_
+      MATOMO_DATABASE_USERNAME: ${MATOMO_DB_USER:-matomo}
+      MATOMO_DATABASE_PASSWORD: ${MATOMO_DB_PASSWORD:?Set MATOMO_DB_PASSWORD in .env.prod}
+      MATOMO_DATABASE_DBNAME: ${MATOMO_DB_NAME:-matomo}
+      PHP_MEMORY_LIMIT: 512M
+      TZ: UTC
+    volumes:
+      - matomo-data:/var/www/html
+    networks:
+      - spacedock-net
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+          - node.labels.spacedock-data == true
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 5
+        window: 120s
+      update_config:
+        order: stop-first
+
+  matomo-archive:
+    image: matomo:6.0.0-apache
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "Starting Matomo archive worker"
+        sleep 120
+        while true; do
+          php /var/www/html/console core:archive --url="${MATOMO_BASE_URL:-https://spacedock.example.com/stats/}"
+          echo "Matomo archive pass finished; sleeping one hour."
+          sleep 3600
+        done
+    volumes:
+      - matomo-data:/var/www/html
+    networks:
+      - spacedock-net
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+          - node.labels.spacedock-data == true
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 5
         window: 120s
 
   frontend:
-    image: spacedock_frontend
-    build: frontend
-    ports:
-      - 80:80
-      - 443:443
-    links:
-      - backend
+    image: ${SPACEDOCK_FRONTEND_IMAGE:?Set SPACEDOCK_FRONTEND_IMAGE to a pushed, version-tagged image}
     volumes:
-      - ./storage:/var/www/storage
+      - type: bind
+        source: ${SPACEDOCK_STORAGE_PATH:?Set SPACEDOCK_STORAGE_PATH}
+        target: /var/www/storage
+        read_only: true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - spacedock-net
-    depends_on:
-      backend:
-        condition: service_healthy
+      - traefik-public
     deploy:
-      replicas: 1
-      placement:
-        constraints:
-          - node.role == manager
+      replicas: 2
       restart_policy:
         condition: on-failure
         delay: 5s
-        max_attempts: 3
+        max_attempts: 5
         window: 120s
       update_config:
         parallelism: 1
         delay: 5s
         order: start-first
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost/"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-    labels:
-      - traefik.enable=true
-      - traefik.http.routers.frontend.rule=Host(`${WEB_HOST:?Set WEB_HOST}`)
-      - traefik.http.services.frontend.loadbalancer.server.port=80
+        failure_action: rollback
+      labels:
+        - traefik.enable=true
+        - "traefik.http.routers.spacedock.rule=Host(`${DOMAIN:?Set DOMAIN}`)"
+        - traefik.http.routers.spacedock.entrypoints=websecure
+        - traefik.http.routers.spacedock.tls=true
+        - traefik.http.services.spacedock.loadbalancer.server.port=80
 
 networks:
   spacedock-net:
     driver: overlay
+    attachable: true
+  traefik-public:
+    external: true
+    name: ${TRAEFIK_NETWORK:-traefik-public}
 
 volumes:
   spacedock-db:
   spacedock-redis:
+  matomo-db-data:
+  matomo-data:

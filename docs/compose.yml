@@ -1,8 +1,4 @@
-# ==========================================
-# SPACEDOCK - DOCUMENTATION SERVICES
-# Sub-compose for docs site
-# ==========================================
-
+# Documentation site, included by the root development Compose file.
 services:
   docs:
     image: spacedock_docs:alpha-dev
@@ -10,16 +6,5 @@ services:
       context: ../
       dockerfile: docs/Dockerfile
     ports:
-      - "0.0.0.0:8002:8001"
-    depends_on: []
+      - "${DEV_BIND_IP:-127.0.0.1}:${DOCS_HOST_PORT:-8002}:8001"
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-# ==========================================
-# NETWORKS
-# ==========================================
-
-networks:
-  spacedock-net:
-    external: true

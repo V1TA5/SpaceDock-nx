@@ -2,11 +2,11 @@
 # ==========================================
 # Stage 1: Build Vite application
 # ==========================================
-FROM node:26-alpine AS build
+FROM node:26.14.0-alpine3.24 AS build
 
 WORKDIR /usr/src/app
 
-# Use the npm version bundled with the pinned Node base image.
+
 # Copy dependency manifests
 COPY package.json package-lock.json ./
 
@@ -18,7 +18,7 @@ COPY . .
 
 # Build production frontend
 ARG API_URL=/api
-ARG FRONTEND_URL=/
+ARG FRONTEND_URL=localhost:5080
 ENV VITE_API_URL=${API_URL}
 ENV VITE_FRONTEND_URL=${FRONTEND_URL}
 RUN npm run build
@@ -27,7 +27,7 @@ RUN npm run build
 # ==========================================
 # Stage 2: Production Nginx server
 # ==========================================
-FROM nginx:stable-alpine AS production
+FROM nginx:1.30.8-alpine3.24 AS production
 
 # Remove default Nginx configuration
 RUN rm /etc/nginx/conf.d/default.conf

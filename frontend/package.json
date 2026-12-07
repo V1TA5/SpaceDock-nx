@@ -67,6 +67,7 @@
     "typescript-eslint": "^8.73.0",
     "unplugin": "latest",
     "vite": "latest",
-    "typedoc": "latest"
+    "typedoc": "latest",
+    "vitest": "5.1.1"
   }
 }

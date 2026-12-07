@@ -1,103 +1,38 @@
-FROM python:3.12 AS backend-dev
+# Backend application image. Application configuration is generated at container
+# startup from runtime environment variables, never baked into the image.
+FROM python:3.12.16-slim-bookworm AS backend-dev
 ENV PYTHONUNBUFFERED=1
-RUN apt-get update && apt-get install -y aria2 && rm -rf /var/lib/apt/lists/*
-RUN useradd -m -d /opt/spacedock -s /bin/bash spacedock
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends aria2 \
+    && rm -rf /var/lib/apt/lists/*
+ARG SPACEDOCK_UID=10001
+ARG SPACEDOCK_GID=10001
+RUN groupadd --gid "${SPACEDOCK_GID}" spacedock \
+    && useradd --uid "${SPACEDOCK_UID}" --gid spacedock \
+        --home-dir /opt/spacedock --create-home --shell /bin/bash spacedock
 WORKDIR /opt/spacedock
 
-# Build args for configuration (all become environment variables)
-ARG ENVIRONMENT=dev
-ARG SITE_NAME=Spacedock.Info
-ARG CAPTION=A community modding site for Kerbal Space Program
-ARG SUPPORT_MAIL=support@spacedock.info
-ARG ACTIVATION_MAIL=
-ARG SOURCE_CODE=https://github.com/KSP-SpaceDock/SpaceDock
-ARG SUPPORT_CHANNELS={"Discord":"https://discord.gg/htPQYqC"}
-ARG DONATION_LINK=
-ARG DONATION_HEADER_LINK=false
-ARG REGISTRATION=true
-ARG KSP_GAME_ID=
-ARG KSP2_GAME_ID=
-ARG THUMBNAIL_SIZE=320x195
-ARG THUMBNAIL_QUALITY=80
-ARG PROTOCOL=http
-ARG DOMAIN=localhost:5080
-ARG CDN_DOMAIN=
-ARG CDN_INTERNAL=
-ARG USE_X_ACCEL=false
-ARG SMTP_HOST=
-ARG SMTP_PORT=
-ARG SMTP_USER=
-ARG SMTP_TLS=false
-ARG ERROR_TO=
-ARG ERROR_FROM=
-ARG STORAGE=/opt/spacedock/storage
-ARG HOOK_REPOSITORY=KSP-SpaceDock/SpaceDock
-ARG HOOK_BRANCH=master
-ARG RESTART_COMMAND=systemd-restart.sh
-ARG PROJECT_WONDERFUL_ID=
-ARG GOOGLE_ANALYTICS_ID=
-ARG GOOGLE_ANALYTICS_DOMAIN=
-ARG DISQUS_ID=
-ARG PROFILE_DIR=
-ARG PROFILE_THRESHOLD_MS=
-ARG REQUESTS_PER_PROFILE=
-ARG CLAMAV_HOST=
-ARG CLAMAV_PORT=
-ARG CLAMAV_QUARANTINE_FOLDER=
+COPY requirements-backend.txt ./
+RUN pip3 install --no-cache-dir -r requirements-backend.txt
+COPY . ./
+# Install the entrypoint directly from the build context. Keeping this as an
+# explicit COPY makes a missing/excluded script fail at the COPY step rather
+# than later during an opaque install command.
+COPY docker-entrypoint.sh /usr/local/bin/spacedock-entrypoint
+RUN pip3 install --no-cache-dir -v . \
+    && chmod 0755 /usr/local/bin/spacedock-entrypoint \
+    && chown -R spacedock:spacedock /opt/spacedock
 
-# Convert build args to environment variables for generate_config.py
-ENV ENVIRONMENT=$ENVIRONMENT
-ENV SITE_NAME=$SITE_NAME
-ENV CAPTION=$CAPTION
-ENV SUPPORT_MAIL=$SUPPORT_MAIL
-ENV ACTIVATION_MAIL=$ACTIVATION_MAIL
-ENV SOURCE_CODE=$SOURCE_CODE
-ENV SUPPORT_CHANNELS=$SUPPORT_CHANNELS
-ENV DONATION_LINK=$DONATION_LINK
-ENV DONATION_HEADER_LINK=$DONATION_HEADER_LINK
-ENV REGISTRATION=$REGISTRATION
-ENV KSP_GAME_ID=$KSP_GAME_ID
-ENV KSP2_GAME_ID=$KSP2_GAME_ID
-ENV THUMBNAIL_SIZE=$THUMBNAIL_SIZE
-ENV THUMBNAIL_QUALITY=$THUMBNAIL_QUALITY
-ENV PROTOCOL=$PROTOCOL
-ENV DOMAIN=$DOMAIN
-ENV CDN_DOMAIN=$CDN_DOMAIN
-ENV CDN_INTERNAL=$CDN_INTERNAL
-ENV USE_X_ACCEL=$USE_X_ACCEL
-ENV SMTP_HOST=$SMTP_HOST
-ENV SMTP_PORT=$SMTP_PORT
-ENV SMTP_USER=$SMTP_USER
-ENV SMTP_TLS=$SMTP_TLS
-ENV ERROR_TO=$ERROR_TO
-ENV ERROR_FROM=$ERROR_FROM
-ENV STORAGE=$STORAGE
-ENV HOOK_REPOSITORY=$HOOK_REPOSITORY
-ENV HOOK_BRANCH=$HOOK_BRANCH
-ENV RESTART_COMMAND=$RESTART_COMMAND
-ENV PROJECT_WONDERFUL_ID=$PROJECT_WONDERFUL_ID
-ENV GOOGLE_ANALYTICS_ID=$GOOGLE_ANALYTICS_ID
-ENV GOOGLE_ANALYTICS_DOMAIN=$GOOGLE_ANALYTICS_DOMAIN
-ENV DISQUS_ID=$DISQUS_ID
-ENV PROFILE_DIR=$PROFILE_DIR
-ENV PROFILE_THRESHOLD_MS=$PROFILE_THRESHOLD_MS
-ENV REQUESTS_PER_PROFILE=$REQUESTS_PER_PROFILE
-ENV CLAMAV_HOST=$CLAMAV_HOST
-ENV CLAMAV_PORT=$CLAMAV_PORT
-ENV CLAMAV_QUARANTINE_FOLDER=$CLAMAV_QUARANTINE_FOLDER
-
-ADD requirements-backend.txt ./
-RUN pip3 install -r requirements-backend.txt
-ADD . ./
-RUN pip3 install -v ./
-
-# Generate config.ini from build args
-RUN python3 generate_config.py
+ENTRYPOINT ["/usr/local/bin/spacedock-entrypoint"]
 
 FROM backend-dev AS celery
-ADD requirements-celery.txt ./
-RUN pip3 install -r requirements-celery.txt
+COPY requirements-celery.txt ./
+RUN pip3 install --no-cache-dir -r requirements-celery.txt
 
 FROM backend-dev AS backend-prod
-ADD requirements-prod.txt ./
-RUN pip3 install -r requirements-prod.txt
+COPY requirements-prod.txt ./
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential \
+    && pip3 install --no-cache-dir -r requirements-prod.txt \
+    && apt-get purge -y --auto-remove build-essential \
+    && rm -rf /var/lib/apt/lists/*

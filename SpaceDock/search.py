@@ -79,11 +79,21 @@ def apply_search_to_query(query: Query, text: str) -> Query:  # type: ignore
     filters = [term_to_filter(term) for term in terms]
     return query.filter(*filters)  # type: ignore
 
-def search_mods(game_id: Optional[int], text: str, page: int, limit: int) -> Tuple[List[Mod], int]:
+def search_mods(
+    game_id: Optional[int],
+    text: str,
+    page: int,
+    limit: int,
+    category_id: Optional[int] = None,
+    published: Optional[bool] = True,
+) -> Tuple[List[Mod], int]:
     query = db.query(Mod).join(Mod.user).join(Mod.game)
     if game_id:
         query = query.filter(Mod.game_id == game_id)
-    query = query.filter(Mod.published)
+    if category_id is not None:
+        query = query.filter(Mod.category_id == category_id)
+    if published is not None:
+        query = query.filter(Mod.published.is_(published))
 
     query = apply_search_to_query(query, text)
 
@@ -155,12 +165,14 @@ def search_users(text: str, page: int) -> Iterable[User]:
     return results[page * 10:page * 10 + 10]
 
 
-def typeahead_mods(game_id: int, text: str) -> Iterable[Mod]:
+def typeahead_mods(game_id: int, text: str, category_id: Optional[int] = None) -> Iterable[Mod]:
     query = db.query(Mod)
     filters = list()
     filters.append(Mod.name.ilike('%' + text + '%'))
     query = query.filter(or_(*filters))
-    query = query.filter(Mod.game_id == game_id, Mod.published == True)
+    query = query.filter(Mod.game_id == game_id, Mod.published.is_(True))
+    if category_id is not None:
+        query = query.filter(Mod.category_id == category_id)
     query = query.order_by(Mod.score.desc())
     results = query.all()
     return results

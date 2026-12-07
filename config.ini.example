@@ -118,3 +118,5 @@ clamav-port=
 # Path where uploads determined to have malware will be moved for admin inspection
 # If left empty, they will be deleted instead
 clamav-quarantine-folder=
+# Development defaults to true; set false in production to reject uploads if ClamAV is unavailable.
+clamav-fail-open=true

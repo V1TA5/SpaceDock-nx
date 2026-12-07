@@ -18,6 +18,7 @@ from SpaceDock.config import site_logger, _cfg
 from SpaceDock.database import (
     create_database,
     create_tables,
+    drop_tables,
     drop_database,
     db,
     engine,
@@ -102,6 +103,12 @@ def initialize_database(force):
         site_logger.info('Database created')
 
     if created or force:
+        if force and not created:
+            site_logger.warning(
+                'Force enabled: dropping all ORM-managed tables before recreating them.'
+            )
+            drop_tables()
+
         create_tables()
 
         cfg = _get_alembic_config()

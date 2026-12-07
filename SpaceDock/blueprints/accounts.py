@@ -135,7 +135,7 @@ def _safe_local_return_to(target: Optional[str]) -> Optional[str]:
 @accounts.route("/login", methods=['GET', 'POST'])
 def login() -> Union[str, werkzeug.wrappers.Response]:
     if request.method == 'GET':
-        if current_user.is_authenticated:
+        if current_user and current_user.is_authenticated:
             return redirect("/")
         reset = request.args.get('reset') == '1'
         return render_template("login.html", return_to=request.args.get('return_to'), reset=reset)

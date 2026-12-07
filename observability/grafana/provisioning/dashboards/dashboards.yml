@@ -1,9 +1,3 @@
-
-# ==========================================
-# SPACEDOCK - GRAFANA DASHBOARD PROVIDERS
-# Grafana 12.2.0
-# ==========================================
-
 apiVersion: 1
 
 providers:
@@ -11,11 +5,7 @@ providers:
     orgId: 1
     folder: SpaceDock
     type: file
-
     disableDeletion: false
-    updateIntervalSeconds: 30
-    allowUiUpdates: true
-
+    editable: true
     options:
       path: /var/lib/grafana/dashboards
-      foldersFromFilesStructure: true

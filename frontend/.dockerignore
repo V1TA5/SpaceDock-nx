@@ -1,0 +1,16 @@
+# Vite/Node build context only: never send local dependencies, output or secrets.
+node_modules
+dist
+coverage
+.vite
+.cache
+.npm
+playwright-report
+test-results
+blob-report
+.env
+.env.*
+*.log
+.git
+.DS_Store
+Thumbs.db

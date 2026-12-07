@@ -1,427 +1,211 @@
-
-# ==========================================
-# SPACEDOCK - OBSERVABILITY STACK
-# Shared development / production services
-# ==========================================
-
+# Development observability stack. All published ports bind to localhost by default.
 services:
-
-  # ==========================================
-  # GRAFANA
-  # ==========================================
-
   grafana:
     image: grafana/grafana:13.3.2
-
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
-
     volumes:
       - grafana-data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
-
     ports:
-      - "3000:3000"
-
+      - "${DEV_BIND_IP:-127.0.0.1}:${GRAFANA_HOST_PORT:-3000}:3000"
     depends_on:
       - mimir
       - loki
       - tempo
       - pyroscope
-
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # MIMIR
-  # ==========================================
 
   mimir:
     image: grafana/mimir:3.2.7
-
-    command:
-      - -target=all
-      - -config.file=/etc/mimir/mimir.yml
-
+    command: ["-target=all", "-config.file=/etc/mimir/mimir.yml"]
     volumes:
       - ./mimir/mimir.yml:/etc/mimir/mimir.yml:ro
       - mimir-data:/data
-
     ports:
-      - "9009:9009"
-
+      - "${DEV_BIND_IP:-127.0.0.1}:${MIMIR_HOST_PORT:-9009}:9009"
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # LOKI
-  # ==========================================
 
   loki:
     image: grafana/loki:3.7.11
-
-    command:
-      - -config.file=/etc/loki/loki.yml
-
+    command: ["-config.file=/etc/loki/loki.yml"]
     volumes:
       - ./loki/loki.yml:/etc/loki/loki.yml:ro
       - loki-data:/loki
-
     ports:
-      - "3100:3100"
-
+      - "${DEV_BIND_IP:-127.0.0.1}:${LOKI_HOST_PORT:-3100}:3100"
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # TEMPO
-  # ==========================================
 
   tempo:
     image: grafana/tempo:3.1.1
-
-    command:
-      - -config.file=/etc/tempo/tempo.yml
-
+    command: ["-config.file=/etc/tempo/tempo.yml"]
     volumes:
       - ./tempo/tempo.yml:/etc/tempo/tempo.yml:ro
       - tempo-data:/var/tempo
-
     ports:
-      - "3200:3200"
-      - "4317:4317"
-      - "4318:4318"
-
+      - "${DEV_BIND_IP:-127.0.0.1}:${TEMPO_HOST_PORT:-3200}:3200"
+      - "${DEV_BIND_IP:-127.0.0.1}:${TEMPO_OTLP_GRPC_HOST_PORT:-4317}:4317"
+      - "${DEV_BIND_IP:-127.0.0.1}:${TEMPO_OTLP_HTTP_HOST_PORT:-4318}:4318"
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # PYROSCOPE
-  # ==========================================
 
   pyroscope:
     image: grafana/pyroscope:2.5.1
-
     command:
       - server
       - --config.file=/etc/pyroscope/pyroscope-config.yaml
       - -ingester.min-ready-duration=0
-
     volumes:
       - ./pyroscope/pyroscope-config.yaml:/etc/pyroscope/pyroscope-config.yaml:ro
       - pyroscope-data:/var/lib/pyroscope
-
     ports:
-      - "4040:4040"
-
+      - "${DEV_BIND_IP:-127.0.0.1}:${PYROSCOPE_HOST_PORT:-4040}:4040"
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # ALLOY
-  # ==========================================
 
   alloy:
     image: grafana/alloy:v1.22.0
-
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
       - --storage.path=/var/lib/alloy/data
       - /etc/alloy/config.alloy
-
     volumes:
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy-data:/var/lib/alloy/data
-
     ports:
-      - "12345:12345"
-      - "4319:4317"
-      - "4320:4318"
-      - "12347:12347"
-
+      - "${DEV_BIND_IP:-127.0.0.1}:${ALLOY_HTTP_HOST_PORT:-12345}:12345"
+      - "${DEV_BIND_IP:-127.0.0.1}:${ALLOY_OTLP_GRPC_HOST_PORT:-4319}:4317"
+      - "${DEV_BIND_IP:-127.0.0.1}:${ALLOY_OTLP_HTTP_HOST_PORT:-4320}:4318"
+      - "${DEV_BIND_IP:-127.0.0.1}:${ALLOY_EXTRA_HOST_PORT:-12347}:12347"
     depends_on:
       - mimir
       - loki
       - tempo
-
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # NODE EXPORTER
-  # ==========================================
 
   node-exporter:
     image: prom/node-exporter:v1.13.1
-
     command:
       - --path.rootfs=/host
       - --path.procfs=/host/proc
       - --path.sysfs=/host/sys
-
     volumes:
       - /:/host:ro,rslave
-
     pid: host
-
     expose:
       - "9100"
-
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # CADVISOR
-  # ==========================================
 
   cadvisor:
     image: ghcr.io/google/cadvisor:v0.61.1
-
     privileged: true
-
     command:
       - --housekeeping_interval=5s
       - --docker_only=true
       - --enable_metrics=cpu,memory,disk,network
-
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /var/lib/docker:/var/lib/docker:ro
       - /sys:/sys:ro
       - /:/rootfs:ro
       - /var/run:/var/run:ro
-
     expose:
       - "8080"
-
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # POSTGRES EXPORTER
-  # ==========================================
 
   postgres-exporter:
     image: prometheuscommunity/postgres-exporter:v0.21.1
-
     environment:
-      DATA_SOURCE_URI: db:5432/spacedock?sslmode=disable
-      DATA_SOURCE_USER: postgres
-      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:-spacedock-dev-password}
-
+      DATA_SOURCE_URI: db:5432/${POSTGRES_DB:-spacedock}?sslmode=disable
+      DATA_SOURCE_USER: ${POSTGRES_USER:-postgres}
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:-dev}
     expose:
       - "9187"
-
-    depends_on:
-      - db
-
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # REDIS EXPORTER
-  # ==========================================
 
   redis-exporter:
     image: oliver006/redis_exporter:v1.99.0
-
     environment:
       REDIS_ADDR: redis://redis:6379
-
     expose:
       - "9121"
-
-    depends_on:
-      - redis
-
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # BEYLA - EBPF AUTO-INSTRUMENTATION
-  # ==========================================
-
-  beyla:
-    image: grafana/beyla:3.46.0
-
-    profiles:
-      - ebpf
-
-    pid: "service:backend"
-
-    environment:
-      BEYLA_OPEN_PORT: "9998"
-      BEYLA_SERVICE_NAME: spacedock-api
-      BEYLA_PROMETHEUS_PORT: "8999"
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
-      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
-
-    cap_add:
-      - BPF
-      - PERFMON
-      - NET_ADMIN
-      - SYS_RESOURCE
-
-    security_opt:
-      - apparmor:unconfined
-
-    ports:
-      - "8999:8999"
-
-    depends_on:
-      - backend
-      - alloy
-
-    restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # K6 - LOAD TESTING
-  # ==========================================
 
   k6:
     image: grafana/k6:2.4.0
-
-    profiles:
-      - testing
-
+    profiles: ["testing"]
     volumes:
-      - k6:/scripts:ro
-
-    command:
-      - run
-      - /scripts/smoke-test.js
-
-    depends_on:
-      - backend
-
-    networks:
-      - spacedock-net
-
-
-  # ==========================================
-  # MATOMO DATABASE
-  # ==========================================
+      - ./k6:/scripts:ro
+    command: ["run", "/scripts/smoke-test.js"]
 
   matomo-db:
-    image: mariadb:11.4.12  # Stay on MariaDB 11.4 for the existing Matomo data volume.
-
+    image: mariadb:11.4.12
     environment:
       MARIADB_DATABASE: matomo
       MARIADB_USER: matomo
       MARIADB_PASSWORD: ${MATOMO_DB_PASSWORD:-matomo-dev-password}
       MARIADB_ROOT_PASSWORD: ${MATOMO_DB_ROOT_PASSWORD:-matomo-root-dev-password}
-
     volumes:
       - matomo-db-data:/var/lib/mysql
-
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
       - --max-allowed-packet=64M
       - --innodb-buffer-pool-size=256M
-
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 30s
-
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # MATOMO - PRODUCT ANALYTICS
-  # ==========================================
 
   matomo:
     image: matomo:6.0.0-apache
-
     environment:
       MATOMO_DATABASE_HOST: matomo-db
       MATOMO_DATABASE_ADAPTER: MYSQLI
       MATOMO_DATABASE_TABLES_PREFIX: matomo_
       MATOMO_DATABASE_USERNAME: matomo
-      MATOMO_DATABASE_PASSWORD: ${MATOMO_DB_PASSWORD}
+      MATOMO_DATABASE_PASSWORD: ${MATOMO_DB_PASSWORD:-matomo-dev-password}
       MATOMO_DATABASE_DBNAME: matomo
       PHP_MEMORY_LIMIT: 512M
       TZ: UTC
-
     volumes:
       - matomo-data:/var/www/html
       - matomo-logs:/var/www/html/logs
       - nginx-logs:/nginx-logs:ro
-      - ./observability/matomo/config/deployment.ini.php:/var/www/html/config/deployment.ini.php:ro
-    # For prod dont use fixed config (remove line above)  but go trough setup 
+      # This file exists in the repository; the previous .ini.php path did not.
+      - ./matomo/config/deployment.init.php:/var/www/html/config/deployment.ini.php:ro
     ports:
-      - "0.0.0.0:8088:80"
-
+      - "${DEV_BIND_IP:-127.0.0.1}:${MATOMO_HOST_PORT:-8088}:80"
     depends_on:
       matomo-db:
         condition: service_healthy
-
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-
-  # ==========================================
-  # MATOMO - AUTOMATIC REPORT ARCHIVING
-  # ==========================================
 
   matomo-archive:
     image: matomo:6.0.0-apache
-
     entrypoint: ["/bin/sh", "-c"]
-
     command:
       - |
         echo "Waiting for Matomo initialization..."
         sleep 120
-
         while true; do
-          echo "Starting Matomo report archiving..."
-
-          php /var/www/html/console core:archive \
-            --url=http://localhost/
-
+          php /var/www/html/console core:archive --url="${MATOMO_BASE_URL:-http://matomo/}"
           echo "Archiving finished. Next run in one hour."
           sleep 3600
         done
-
     volumes:
       - matomo-data:/var/www/html
-
     depends_on:
-      - matomo
-
+      matomo:
+        condition: service_started
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-
-# ==========================================
-# PERSISTENT VOLUMES
-# ==========================================
 
 volumes:
   grafana-data:
@@ -433,13 +217,5 @@ volumes:
   matomo-db-data:
   matomo-data:
   matomo-logs:
+  nginx-logs:
 
-
-# ==========================================
-# NETWORK
-# ==========================================
-
-networks:
-  spacedock-net:
-    name: spacedock-net
-    driver: bridge

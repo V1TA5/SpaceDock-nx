@@ -30,7 +30,7 @@ from ..objects import GameVersion, Game, Publisher, Mod, Featured, User, ModVers
     ModList, EnabledNotification, ModCategory
 from ..search import search_mods, search_users, typeahead_mods, get_mod_score
 from ..thumbnail import thumb_path_from_background_path
-from ..antivirus import AntivirusUnavailable, file_contains_malware, quarantine_malware
+from ..antivirus import file_contains_malware, quarantine_malware, punish_malware
 from ..purge import purge_download
 
 api = Blueprint('api', __name__)
@@ -206,17 +206,22 @@ def _update_image(old_path: str, base_name: str, base_path: str) -> Optional[str
                               'reason': 'Failed to upload file.'}, 500))
     try:
         infected = file_contains_malware(fpath)
-    except AntivirusUnavailable:
-        try:
-            os.remove(fpath)
-        except OSError:
-            pass
+    except RuntimeError:
+        # Production is fail-closed when ClamAV is unavailable. Remove the
+        # unscanned upload and ask the client to retry later. Development may
+        # opt into fail-open through CLAMAV_FAIL_OPEN in its .env.
+        try_remove_file_and_folder(fpath)
         abort(json_response({
             'error': True,
             'reason': 'File scanning is unavailable; upload rejected. Please try again later.'
         }, 503))
     if infected:
         quarantine_malware(fpath)
+        punish_malware(current_user)
+        # with_session rolls back whenever abort() raises. Commit the account
+        # lock before returning the client error, otherwise the punishment is
+        # silently rolled back by the route wrapper.
+        db.commit()
         abort(json_response({'error': True, 'reason': 'Uploaded image contains malware.'}, 400))
     if old_path and old_path != fpath:
         try_remove_file_and_folder(old_path)
@@ -441,11 +446,23 @@ def _filter_category(query: Query, category_stub: str) -> Query:  # type: ignore
     return query.filter(Mod.category_id == category.id)  # type: ignore
 
 
+def _category_id_for_stub(category_stub: str) -> Optional[int]:
+    """Resolve a category slug for SQL-level search filtering."""
+    if category_stub in ('all', '*'):
+        return None
+    category = ModCategory.query.filter_by(stub=category_stub).first()
+    if category is None:
+        abort(json_response({'error': True, 'reason': 'Category not found.'}, 404))
+    return category.id
+
+
 def _can_view_private_user(user: User) -> bool:
-    return bool(
-        current_user.is_authenticated and
-        (current_user.admin or current_user.id == user.id)
-    )
+    # This application configures Flask-Login's anonymous user as None.
+    # Guard before reading User attributes so anonymous profile requests
+    # return the intended 404 instead of raising AttributeError.
+    if not current_user or not getattr(current_user, 'is_authenticated', False):
+        return False
+    return bool(current_user.admin or current_user.id == user.id)
 
 
 @api.route("/api/game/<game_id>/<category_stub>/browse/all")
@@ -524,7 +541,8 @@ def browse_featured(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]
 def typeahead_mod(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]]:
     """Autocomplete search for mod names."""
     query = request.args.get('query', '')
-    results = typeahead_mods(game_id, query)
+    category_id = _category_id_for_stub(category_stub)
+    results = typeahead_mods(game_id, query, category_id)
     return serialize_mod_list(results)
 
 
@@ -534,7 +552,8 @@ def search_mod(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]]:
     """Search mods by name in a category."""
     query = request.args.get('query', '')
     page = get_page()
-    mods, total_pages = search_mods(game_id, query, page, 30)
+    category_id = _category_id_for_stub(category_stub)
+    mods, total_pages = search_mods(game_id, query, page, 30, category_id)
     return serialize_mod_list(mods)
 
 
@@ -549,7 +568,7 @@ def browse_extended(game_id: int, category_stub: str) -> Dict[str, Any]:
     query = Mod.query.filter(Mod.game_id == game_id)
     query = _filter_category(query, category_stub)
     if published in ('false', '0'):
-        if not (current_user.is_authenticated and current_user.admin):
+        if not current_user or not getattr(current_user, 'is_authenticated', False) or not current_user.admin:
             abort(json_response({'error': True, 'reason': 'Admin access required.'}, 403))
         query = query.filter(Mod.published.is_(False))
     else:
@@ -590,7 +609,16 @@ def search_extended(game_id: int, category_stub: str) -> Dict[str, Any]:
     published = request.args.get('published')
 
     page = get_page()
-    mods, total = search_mods(game_id, query_str, page, 30)
+    category_id = _category_id_for_stub(category_stub)
+    published_filter = True
+    if published in ('false', '0'):
+        if not current_user or not getattr(current_user, 'is_authenticated', False) or not current_user.admin:
+            abort(json_response({'error': True, 'reason': 'Admin access required.'}, 403))
+        published_filter = False
+    elif published not in (None, 'true', '1'):
+        abort(json_response({'error': True, 'reason': 'published must be true or false.'}, 400))
+
+    mods, total = search_mods(game_id, query_str, page, 30, category_id, published_filter)
     total_pages = max(1, -(-total // 30))
 
     if sort == 'downloads':
@@ -599,11 +627,6 @@ def search_extended(game_id: int, category_stub: str) -> Dict[str, Any]:
         mods.sort(key=lambda m: m.name)
     elif sort_order == 'asc':
         mods = list(reversed(mods))
-
-    if published == 'true' or published == '1':
-        mods = [m for m in mods if m.published]
-    elif published == 'false' or published == '0':
-        mods = [m for m in mods if not m.published]
 
 
     return {
@@ -671,17 +694,19 @@ def change_password(username: str) -> Union[Dict[str, Any], Tuple[Dict[str, Any]
     if current_user.username != username:
         return {'error': True, 'reason': 'Wrong user.'}, 403
     payload = request.get_json(silent=True) or request.form
-    old_pw = payload.get('old-password') or payload.get('old_password')
-    new_pw = payload.get('new-password') or payload.get('new_password')
-    confirm_pw = payload.get('new-password-confirm') or payload.get('new_password_confirm')
-    if not old_pw or not new_pw or not confirm_pw:
-        return {'error': True, 'reason': 'Provide current password, new password and confirmation.'}, 400
-    if not current_user.check_password(old_pw):
-        return {'error': True, 'reason': 'Incorrect password.'}, 400
-    pw_ok, pw_message = check_password_criteria(new_pw, confirm_pw)
+    current_password = (payload.get('current_password') or payload.get('old_password')
+                       or payload.get('old-password'))
+    new_password = payload.get('new_password') or payload.get('new-password')
+    confirm_password = (payload.get('confirm_password') or payload.get('new_password_confirm')
+                        or payload.get('new-password-confirm'))
+    if not current_password or not new_password or not confirm_password:
+        return {'error': True, 'reason': 'Current password, new password and confirmation are required.'}, 400
+    if not current_user.check_password(current_password):
+        return {'error': True, 'reason': 'Incorrect current password.'}, 401
+    pw_ok, pw_message = check_password_criteria(new_password, confirm_password)
     if not pw_ok:
         return {'error': True, 'reason': pw_message}, 400
-    current_user.set_password(new_pw)
+    current_user.set_password(new_password)
     db.commit()
     send_password_changed(current_user)
     return {'error': False}

@@ -1,9 +1,5 @@
-
-# ==========================================
-# SPACEDOCK - DEVELOPMENT
-# Root Docker Compose
-# ==========================================
-
+# SpaceDock development stack.
+# Runtime application settings come from the root .env file.
 name: spacedock
 
 include:
@@ -11,217 +7,161 @@ include:
   - path: ./observability/compose.yml
 
 services:
-
-  # ==========================================
-  # POSTGRESQL
-  # ==========================================
-
   db:
-    image: postgres:19  # Keep PostgreSQL 19 for the existing PG19 data volume; upgrade major versions separately.
+    # Set POSTGRES_IMAGE in .env to the exact major version that owns the volume.
+    image: ${POSTGRES_IMAGE:?Set POSTGRES_IMAGE in .env to match PG_VERSION}
     environment:
       PGDATA: /var/lib/postgresql/data/pgdata
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-spacedock-dev-password}
-      POSTGRES_DB: spacedock
-
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev}
+      POSTGRES_DB: ${POSTGRES_DB:-spacedock}
     volumes:
       - spacedock-db:/var/lib/postgresql/data
-
     ports:
-      - "0.0.0.0:55432:5432"
-
+      - "${DEV_BIND_IP:-127.0.0.1}:${POSTGRES_HOST_PORT:-55432}:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d spacedock"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 20s
-
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # ADMINER
-  # ==========================================
 
   adminer:
     image: adminer:6.3.1
     environment:
       ADMINER_DEFAULT_SERVER: db
-
     ports:
-      - "0.0.0.0:8081:8080"
-
+      - "${DEV_BIND_IP:-127.0.0.1}:${ADMINER_HOST_PORT:-8081}:8080"
     depends_on:
-      - db
-
+      db:
+        condition: service_healthy
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # REDIS
-  # ==========================================
 
   redis:
     image: redis:8.12.1-alpine3.23
-
-    command:
-      - redis-server
-      - --appendonly
-      - "yes"
-
+    command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - spacedock-redis:/data
-
+    ports:
+      - "${DEV_BIND_IP:-127.0.0.1}:${REDIS_HOST_PORT:-56379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
-
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # CLAMAV
-  # ==========================================
 
   clamav:
     image: clamav/clamav:1.5.5-debian13-slim
-
+    # Mount the same host directory at the same container path as the backend.
     volumes:
-      - ./storage:/opt/spacedock/storage
-
+      - ${SPACEDOCK_STORAGE_PATH:-./storage}:/opt/spacedock/storage:ro
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # BACKEND - FLASK
-  # ==========================================
 
   backend:
     image: spacedock_backend:alpha-dev
-
     build:
-      context: ./
+      context: .
       target: backend-dev
-      args:
-        ENVIRONMENT: ${ENVIRONMENT:-dev}
-        SITE_NAME: ${SITE_NAME:-Spacedock.Info}
-        CAPTION: ${CAPTION:-A community modding site for Kerbal Space Program}
-        SUPPORT_MAIL: ${SUPPORT_MAIL:-support@spacedock.info}
-        ACTIVATION_MAIL: ${ACTIVATION_MAIL:-}
-        SOURCE_CODE: ${SOURCE_CODE:-https://github.com/KSP-SpaceDock/SpaceDock}
-        SUPPORT_CHANNELS: ${SUPPORT_CHANNELS:-{"Discord":"https://discord.gg/htPQYqC"}}
-        DONATION_LINK: ${DONATION_LINK:-}
-        DONATION_HEADER_LINK: ${DONATION_HEADER_LINK:-false}
-        REGISTRATION: ${REGISTRATION:-true}
-        KSP_GAME_ID: ${KSP_GAME_ID:-}
-        KSP2_GAME_ID: ${KSP2_GAME_ID:-}
-        THUMBNAIL_SIZE: ${THUMBNAIL_SIZE:-320x195}
-        THUMBNAIL_QUALITY: ${THUMBNAIL_QUALITY:-80}
-        PROTOCOL: ${PROTOCOL:-http}
-        DOMAIN: ${DOMAIN:-localhost:5080}
-        SECRET_KEY: ${SECRET_KEY:-hello world}
-        CDN_DOMAIN: ${CDN_DOMAIN:-}
-        CDN_INTERNAL: ${CDN_INTERNAL:-}
-        USE_X_ACCEL: ${USE_X_ACCEL:-false}
-        SMTP_HOST: ${SMTP_HOST:-}
-        SMTP_PORT: ${SMTP_PORT:-}
-        SMTP_USER: ${SMTP_USER:-}
-        SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-        SMTP_TLS: ${SMTP_TLS:-false}
-        ERROR_TO: ${ERROR_TO:-}
-        ERROR_FROM: ${ERROR_FROM:-}
-        STORAGE: ${STORAGE:-/opt/spacedock/storage}
-        HOOK_SECRET: ${HOOK_SECRET:-}
-        HOOK_REPOSITORY: ${HOOK_REPOSITORY:-KSP-SpaceDock/SpaceDock}
-        HOOK_BRANCH: ${HOOK_BRANCH:-master}
-        RESTART_COMMAND: ${RESTART_COMMAND:-systemd-restart.sh}
-        PROJECT_WONDERFUL_ID: ${PROJECT_WONDERFUL_ID:-}
-        GOOGLE_ANALYTICS_ID: ${GOOGLE_ANALYTICS_ID:-}
-        GOOGLE_ANALYTICS_DOMAIN: ${GOOGLE_ANALYTICS_DOMAIN:-}
-        DISQUS_ID: ${DISQUS_ID:-}
-        PROFILE_DIR: ${PROFILE_DIR:-}
-        PROFILE_THRESHOLD_MS: ${PROFILE_THRESHOLD_MS:-}
-        REQUESTS_PER_PROFILE: ${REQUESTS_PER_PROFILE:-}
-        CLAMAV_HOST: ${CLAMAV_HOST:-}
-        CLAMAV_PORT: ${CLAMAV_PORT:-}
-        CLAMAV_QUARANTINE_FOLDER: ${CLAMAV_QUARANTINE_FOLDER:-}
-
-    user: spacedock
-
+    env_file:
+      - .env
     environment:
+      ENV: ${ENV:-dev}
+      ENVIRONMENT: ${ENVIRONMENT:-dev}
       FLASK_APP: SpaceDock.app:app
       FLASK_RUN_PORT: "9998"
       FLASK_RUN_HOST: 0.0.0.0
-      FLASK_ENV: development
-      FLASK_DEBUG: "1"
+      FLASK_DEBUG: ${FLASK_DEBUG:-1}
       SQLALCHEMY_WARN_20: "1"
-
-      # Runtime config (differs between dev/prod)
-      CONNECTION_STRING: ${CONNECTION_STRING:-postgresql://postgres:spacedock-dev-password@db:5432/spacedock}
+      CONNECTION_STRING: ${CONNECTION_STRING:-postgresql://postgres:dev@db:5432/spacedock}
       REDIS_CONNECTION: ${REDIS_CONNECTION:-redis://redis:6379/0}
-
-      # Observability (runtime)
+      STORAGE: /opt/spacedock/storage
+      CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
+      CLAMAV_QUARANTINE_FOLDER: ${CLAMAV_QUARANTINE_FOLDER:-/opt/spacedock/storage/quarantine}
       PYROSCOPE_SERVER_ADDRESS: http://pyroscope:4040
       PYROSCOPE_APP_NAME: spacedock.backend
       PYROSCOPE_ENABLED: "true"
       OTEL_SERVICE_NAME: spacedock-api
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
-
       TZ: UTC
-
-    command: >
-          sh -c "spacedock database wait && spacedock database initialize --force && spacedock database migrate && spacedock database populate --num-users 50 --mods-per-user-min 0 --mods-per-user-max 5 --versions-per-mod-min 1 --versions-per-mod-max 5 --num-games-min 6 --num-games-max 12 --game-versions-min 2 --game-versions-max 5 --categories-per-game-min 1 --categories-per-game-max 3 --followers-per-mod-min 1 --followers-per-mod-max 5 --num-blog-posts 10 && python3 -W default -m flask run"
-
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    # Intentional DEV behavior: reset/reseed the development database when
+    # this backend container is created/recreated. A frontend-only rebuild does
+    # not recreate this service and therefore does not reset the database.
+    command:
+      - sh
+      - -ec
+      - |
+        spacedock database wait
+        # The marker lives in the container writable layer, not a bind mount.
+        # Recreating this container resets/reseeds once; a process restart does not.
+        if [ ! -f /tmp/.spacedock-dev-db-reset-complete ]; then
+          spacedock database initialize --force
+          spacedock database migrate
+          spacedock database populate \
+            --num-users 50 \
+            --mods-per-user-min 0 --mods-per-user-max 5 \
+            --versions-per-mod-min 1 --versions-per-mod-max 5 \
+            --num-games-min 6 --num-games-max 12 \
+            --game-versions-min 2 --game-versions-max 5 \
+            --categories-per-game-min 1 --categories-per-game-max 3 \
+            --followers-per-mod-min 1 --followers-per-mod-max 5 \
+            --num-blog-posts 10
+          touch /tmp/.spacedock-dev-db-reset-complete
+        fi
+        exec python3 -W default -m flask run --host=0.0.0.0 --port=9998
     ports:
-      - "0.0.0.0:9998:9998"
-
+      - "${DEV_BIND_IP:-127.0.0.1}:${BACKEND_HOST_PORT:-9998}:9998"
     volumes:
       - ./:/opt/spacedock
-      - ${HOME}/spacedock-storage:/opt/spacedock/storage
-
+      - ${SPACEDOCK_STORAGE_PATH:-./storage}:/opt/spacedock/storage
     depends_on:
-      - db
-      - redis
-      - celery
-      - alloy
-      - pyroscope
-
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      clamav:
+        condition: service_started
+      alloy:
+        condition: service_started
+      pyroscope:
+        condition: service_started
+    healthcheck:
+      # /api/games is a real backend route; / serves the SPA and is not a backend health endpoint.
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9998/api/games', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-  # ==========================================
-  # CELERY
-  # ==========================================
 
   celery:
     image: spacedock_celery:alpha-dev
-
     build:
-      context: ./
+      context: .
       target: celery
-
-    user: spacedock
-
+    env_file:
+      - .env
     environment:
-      CONNECTION_STRING: ${CONNECTION_STRING:-postgresql://postgres:spacedock-dev-password@db:5432/spacedock}
-
+      ENV: ${ENV:-dev}
+      ENVIRONMENT: ${ENVIRONMENT:-dev}
+      CONNECTION_STRING: ${CONNECTION_STRING:-postgresql://postgres:dev@db:5432/spacedock}
+      REDIS_CONNECTION: ${REDIS_CONNECTION:-redis://redis:6379/0}
+      STORAGE: /opt/spacedock/storage
+      CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
+      CLAMAV_QUARANTINE_FOLDER: ${CLAMAV_QUARANTINE_FOLDER:-/opt/spacedock/storage/quarantine}
       PYROSCOPE_SERVER_ADDRESS: http://pyroscope:4040
       PYROSCOPE_APP_NAME: spacedock.celery
       PYROSCOPE_ENABLED: "true"
-
       OTEL_SERVICE_NAME: spacedock-celery
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
-
+      TZ: UTC
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     command:
       - celery
       - -A
@@ -230,59 +170,60 @@ services:
       - --loglevel=DEBUG
       - --concurrency=1
       - -B
-
+    volumes:
+      - ./:/opt/spacedock
+      - ${SPACEDOCK_STORAGE_PATH:-./storage}:/opt/spacedock/storage
     depends_on:
-      - redis
-      - db
-      - alloy
-      - pyroscope
-
+      backend:
+        condition: service_healthy
+      alloy:
+        condition: service_started
+      pyroscope:
+        condition: service_started
     restart: unless-stopped
-    networks:
-      - spacedock-net
 
-  # ==========================================
-  # FRONTEND
-  # ==========================================
+  beyla:
+    image: grafana/beyla:3.46.0
+    profiles: ["ebpf"]
+    pid: "service:backend"
+    environment:
+      BEYLA_OPEN_PORT: "9998"
+      BEYLA_SERVICE_NAME: spacedock-api
+      BEYLA_PROMETHEUS_PORT: "8999"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+    cap_add: [BPF, PERFMON, NET_ADMIN, SYS_RESOURCE]
+    security_opt:
+      - apparmor:unconfined
+    ports:
+      - "${DEV_BIND_IP:-127.0.0.1}:${BEYLA_HOST_PORT:-8999}:8999"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
 
   frontend:
     image: spacedock_frontend:alpha-dev
-
     build:
       context: ./frontend
       args:
-        API_URL: ${API_URL:-localhost:9998}
-        FRONTEND_URL: ${FRONTEND_URL:-localhost:5080}
-        CDN_DOMAIN: ${CDN_DOMAIN:-localhost:5080}
-
+        API_URL: ${API_URL:-/api}
+        FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5080}
     ports:
-      - "0.0.0.0:5080:80"
-      - "0.0.0.0:5443:443"
-
+      - "${DEV_BIND_IP:-127.0.0.1}:${FRONTEND_HOST_PORT:-5080}:80"
     volumes:
-      - ${HOME}/spacedock-storage:/var/www/storage
+      - ${SPACEDOCK_STORAGE_PATH:-./storage}:/var/www/storage:ro
       - nginx-logs:/var/log/nginx
-
     depends_on:
-      - backend
-
+      backend:
+        condition: service_healthy
     restart: unless-stopped
-    networks:
-      - spacedock-net
-
-# ==========================================
-# NETWORKS
-# ==========================================
 
 networks:
-  spacedock-net:
+  default:
+    name: spacedock-net
     driver: bridge
-
-# ==========================================
-# VOLUMES
-# ==========================================
 
 volumes:
   spacedock-db:
   spacedock-redis:
-  nginx-logs:

@@ -339,7 +339,17 @@ Fields:
     thumbnail = Column(String(512), default='')
     bgOffsetX = Column(Integer)
     bgOffsetY = Column(Integer)
-    default_version_id = Column(Integer, ForeignKey('modversion.id'))
+    # This FK closes a cycle: modversion.mod_id already references mod.id.
+    # Match the name from the existing Alembic migration so SQLAlchemy can
+    # drop and recreate the cyclic constraint explicitly.
+    default_version_id = Column(
+        Integer,
+        ForeignKey(
+            'modversion.id',
+            name='mod_default_ver_modversion_id_fk',
+            use_alter=True,
+        ),
+    )
     default_version = relationship(
         'ModVersion', foreign_keys=default_version_id, post_update=True
     )

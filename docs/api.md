@@ -570,9 +570,10 @@ POST /api/user/<username>/password
 
 Change user password.
 
-**Parameters:**
-- `password`: New password
-- `confirm_password`: Confirm new password
+**Parameters (form fields):**
+- `current_password`: Current password
+- `new_password`: New password
+- `confirm_password`: Confirm the new password
 
 ### Update User Background
 

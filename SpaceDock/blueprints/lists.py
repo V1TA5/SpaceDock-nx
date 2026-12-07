@@ -42,7 +42,7 @@ def _get_mod_list(list_id: str) -> Tuple[ModList, Game, bool]:
 
     editable = False
 
-    if current_user.is_authenticated:
+    if current_user and current_user.is_authenticated:
         if current_user.admin or current_user.id == mod_list.user_id:
             editable = True
 

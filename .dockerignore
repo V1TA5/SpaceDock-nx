@@ -37,3 +37,5 @@ dist
 npm-debug.log*
 Dockerfile*
 docker-compose*
+
+!docker-entrypoint.sh

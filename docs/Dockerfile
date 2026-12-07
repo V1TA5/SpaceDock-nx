@@ -1,26 +1,24 @@
 # ==========================================
 # SPACEDOCK DOCUMENTATION
-# Astro Starlight docs site
+# Astro Starlight, TypeDoc, Sphinx and Scalar
 # ==========================================
 
-FROM node:22-alpine AS build
-
+FROM node:26.14.0-alpine3.24 AS docs-site
 WORKDIR /app/docs-site
-
-# Install dependencies
-COPY docs/docs-site/package.json ./
-RUN npm install
-
-# Build Starlight docs site
-COPY docs/docs-site/ .
+COPY docs/docs-site/package.json docs/docs-site/package-lock.json ./
+RUN npm ci
+COPY docs/docs-site/ ./
 RUN npm run build
 
+FROM node:26.14.0-alpine3.24 AS frontend-docs
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build:docs
 
-# Create static Scalar API reference page
-FROM node:22-alpine AS scalar
-
+FROM node:26.14.0-alpine3.24 AS scalar
 WORKDIR /app/scalar
-
 RUN mkdir -p /app/scalar/dist && \
     cat > /app/scalar/dist/index.html << 'EOF'
 <!DOCTYPE html>
@@ -34,52 +32,33 @@ RUN mkdir -p /app/scalar/dist && \
 </html>
 EOF
 
-# Build Sphinx Python docs
-FROM python:3.12-slim AS sphinx
-
+FROM python:3.12.16-slim-bookworm AS sphinx
 WORKDIR /app/sphinx
-
-# Install system dependencies for node/npm
-RUN apt-get update && apt-get install -y nodejs npm
-
-# Install Python docs tools
-RUN pip install sphinx furo
-
-# Copy frontend source and install dependencies
-COPY frontend/ /app/frontend
-WORKDIR /app/frontend
-RUN npm install && npm run build:docs
-
-# Copy backend and install as package for Sphinx autodoc
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir sphinx furo
 COPY requirements-backend.txt /app/sphinx/requirements-backend.txt
 COPY SpaceDock/ /tmp/spacedock/
 COPY docs/spacedock_setup.py /tmp/spacedock/setup.py
-COPY docs/logging.ini /tmp/spacedock/logging.ini
+COPY --from=frontend-docs /app/frontend/dist/docs /app/frontend/dist/docs
 WORKDIR /tmp/spacedock
-RUN pip install -r /app/sphinx/requirements-backend.txt && pip install -e .
-
-# Build Sphinx docs
+RUN pip install --no-cache-dir -r /app/sphinx/requirements-backend.txt \
+    && pip install --no-cache-dir -e .
 WORKDIR /app/sphinx
 COPY docs/sphinx/ .
-RUN sphinx-build -b html . _build/html
+# docs/sphinx/config.ini and logging.ini are copied by COPY docs/sphinx/ above.
+# Keep documentation imports isolated from developer/production config and services.
+RUN PYROSCOPE_ENABLED=false sphinx-build -b html . _build/html
 
 # ==========================================
 # Runtime
 # ==========================================
-
-FROM nginx:alpine AS runtime
-
-# Copy Starlight docs
-COPY --from=build /app/docs-site/dist /usr/share/nginx/html
-# Copy Sphinx docs to /api-docs location
+FROM nginx:1.30.8-alpine3.24 AS runtime
+COPY --from=docs-site /app/docs-site/dist /usr/share/nginx/html
 COPY --from=sphinx /app/sphinx/_build/html /usr/share/nginx/html/api-docs
-# Copy TypeDoc frontend docs
-COPY --from=sphinx /app/frontend/dist/docs /usr/share/nginx/html/typedoc
-# Copy Scalar UI for OpenAPI spec
+COPY --from=frontend-docs /app/frontend/dist/docs /usr/share/nginx/html/typedoc
 COPY --from=scalar /app/scalar/dist /usr/share/nginx/html/openapi
-# Nginx config for docs
 COPY docs/nginx.conf /etc/nginx/conf.d/default.conf
-
 EXPOSE 8001
-
 CMD ["nginx", "-g", "daemon off;"]
