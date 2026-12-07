@@ -1,37 +1,80 @@
+# Python
 *.pyc
 *.swp
 *.rdb
 *~
+__pycache__/
 
+# Python environments and caches
+venv/
+.venv/
+.tox/
+.nox/
+.cache/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Existing project configuration
 bin/
 lib/
 share/
 include/
 local/
-
 config.ini
 alembic.ini
 logging.ini
 .last_head
 .frozen-requirements.txt
-
-/storage
-/spacedock-db
-/static
-content/
-.bash_history
-
-
-venv/
-build/
-dist/
-node_modules/
-.npm/
-.mypy_cache/
-
-.idea/
-nbproject/
 pip-selfcheck.json
 
-__pycache__/
-.pytest_cache/
+# Environment secrets
+# .env.example currently contains the same values as .env
+.env
+.env.*
+
+# Local history
+.bash_history
+.python_history
+.wget-hsts
+
+# Databases and runtime storage
+/test.db
+*.sqlite
+*.sqlite3
+/storage
+/spacedock-db
+/opt/spacedock/storage/
+/static
+content/
+
+# Frontend
+node_modules/
+.npm/
+/frontend_backup.tar.gz
+/frontend/test-results/
+/frontend/playwright-report/
+/frontend/blob-report/
+/frontend/.vite/
+
+# Generated reports
+/test_results.md
+
+# Build output
+build/
+dist/
+
+# IDE
+.idea/
+nbproject/
+.vscode/settings.json
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
