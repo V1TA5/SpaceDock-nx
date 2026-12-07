@@ -117,10 +117,25 @@ def confirm(username: str, confirmation: str) -> Union[str, werkzeug.wrappers.Re
             return render_template("confirm.html", success=True, user=user)
 
 
+def _safe_local_return_to(target: Optional[str]) -> Optional[str]:
+    """Return a same-site path only; reject external and protocol-relative URLs."""
+    if not target:
+        return None
+    target = urllib.parse.unquote(target).strip()
+    if not target.startswith('/') or target.startswith('//') or '\\' in target:
+        return None
+    if any(ord(char) < 32 for char in target):
+        return None
+    parsed = urllib.parse.urlsplit(target)
+    if parsed.scheme or parsed.netloc:
+        return None
+    return target
+
+
 @accounts.route("/login", methods=['GET', 'POST'])
 def login() -> Union[str, werkzeug.wrappers.Response]:
     if request.method == 'GET':
-        if current_user:
+        if current_user.is_authenticated:
             return redirect("/")
         reset = request.args.get('reset') == '1'
         return render_template("login.html", return_to=request.args.get('return_to'), reset=reset)
@@ -140,8 +155,9 @@ def login() -> Union[str, werkzeug.wrappers.Response]:
         if not user.check_password(password):
             return render_template("login.html", username=username, errors='Your username or password is incorrect.')
         login_user(user, remember=remember)
-        if 'return_to' in request.form and request.form['return_to']:
-            return redirect(urllib.parse.unquote(request.form.get('return_to', '')))
+        return_to = _safe_local_return_to(request.form.get('return_to'))
+        if return_to:
+            return redirect(return_to)
         return redirect("/")
 
 

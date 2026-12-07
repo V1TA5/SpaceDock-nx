@@ -65,10 +65,9 @@ export function ModsList() {
   const { t } = useTranslation();
   const { gameshort, modcategory, sort } = useParams();
   const { data: games = [] } = useGames();
+  const sortParam = sort || 'all';
   const { data: mods = [], isLoading, error } = useModsList(gameshort || '', modcategory || '', sortParam);
   const sortLabel = sort === 'new' ? t('modsList.sort.new') : sort === 'top' ? t('modsList.sort.top') : sort === 'featured' ? t('modsList.sort.featured') : t('modsList.sort.all');
-
-  const sortParam = sort || 'all';
 
   const state = isLoading ? 'loading' : error ? 'error' : mods.length === 0 ? 'empty' : 'loaded';
 
@@ -79,7 +78,7 @@ export function ModsList() {
         contentName="mods"
         loadingText={t('modsList.loading')}
         emptyText={t('modsList.empty')}
-        errorText={error || t('modsList.error')}
+        errorText={error?.message || t('modsList.error')}
       />
     );
   }

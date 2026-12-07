@@ -1,7 +1,6 @@
 import './observability';
 import { Matomo } from "./analytics/matomo";
 import './index.css';
-import './lib/performance';
 import './i18n';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';

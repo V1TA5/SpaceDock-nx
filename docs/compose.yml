@@ -5,7 +5,7 @@
 
 services:
   docs:
-    image: spacedock_docs
+    image: spacedock_docs:alpha-dev
     build:
       context: ../
       dockerfile: docs/Dockerfile

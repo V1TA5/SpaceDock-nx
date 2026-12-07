@@ -6,9 +6,7 @@ FROM node:26-alpine AS build
 
 WORKDIR /usr/src/app
 
-# Update npm to latest release
-RUN npm install -g npm@latest
-
+# Use the npm version bundled with the pinned Node base image.
 # Copy dependency manifests
 COPY package.json package-lock.json ./
 
@@ -19,8 +17,8 @@ RUN npm ci
 COPY . .
 
 # Build production frontend
-ARG API_URL=localhost:9998
-ARG FRONTEND_URL=localhost:5080
+ARG API_URL=/api
+ARG FRONTEND_URL=/
 ENV VITE_API_URL=${API_URL}
 ENV VITE_FRONTEND_URL=${FRONTEND_URL}
 RUN npm run build

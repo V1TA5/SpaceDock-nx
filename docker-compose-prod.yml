@@ -3,7 +3,7 @@ services:
     image: postgres:11
     environment:
       - PGDATA=/var/lib/postgresql/data/pgdata
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       - POSTGRES_DB=spacedock
     volumes:
       - spacedock-db:/var/lib/postgresql/data
@@ -27,41 +27,9 @@ services:
       timeout: 5s
       retries: 5
 
-  db-replica:
-    image: postgres:11
-    environment:
-      - PGDATA=/var/lib/postgresql/data/pgdata
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - POSTGRES_DB=spacedock
-    volumes:
-      - spacedock-db-replica:/var/lib/postgresql/data
-    networks:
-      - spacedock-net
-    depends_on:
-      db:
-        condition: service_healthy
-    deploy:
-      replicas: 1
-      placement:
-        constraints:
-          - node.role == worker
-      restart_policy:
-        condition: on-failure
-        delay: 5s
-        max_attempts: 3
-        window: 120s
-      update_config:
-        order: start-first
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   adminer:
-    image: adminer
-    ports:
-      - 0.0.0.0:8080:8080
+    image: adminer:4
+    # Internal-only. Use an SSH/VPN tunnel; do not publish Adminer publicly.
     networks:
       - spacedock-net
     deploy:
@@ -76,13 +44,14 @@ services:
         window: 120s
 
   redis:
-    image: redis:latest
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - spacedock-redis:/data
     networks:
       - spacedock-net
     deploy:
-      replicas: 2
+      replicas: 1
       placement:
         constraints:
           - node.role == worker
@@ -91,10 +60,6 @@ services:
         delay: 5s
         max_attempts: 3
         window: 120s
-      update_config:
-        parallelism: 1
-        delay: 5s
-        order: start-first
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -123,12 +88,32 @@ services:
     build:
       context: ./
       target: backend-prod
+      args:
+        ENVIRONMENT: production
     user: spacedock
     environment:
       - FLASK_APP=SpaceDock.app:app
       - FLASK_ENV=production
       - FLASK_DEBUG=0
-      - CONNECTION_STRING=${CONNECTION_STRING}
+      - CONNECTION_STRING=${CONNECTION_STRING:?Set CONNECTION_STRING}
+      - REDIS_CONNECTION=${REDIS_CONNECTION:-redis://redis:6379/0}
+      - ENV=production
+      - SECRET_KEY=${SECRET_KEY:?Set a unique SECRET_KEY}
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_TLS=${SMTP_TLS:-false}
+      - SITE_NAME=${SITE_NAME:-Spacedock.Info}
+      - DOMAIN=${DOMAIN:?Set DOMAIN to the public application domain}
+      - PROTOCOL=${PROTOCOL:-https}
+      - HOOK_SECRET=${HOOK_SECRET:-}
+      - CLAMAV_HOST=clamav
+      - CLAMAV_PORT=3310
+      - CLAMAV_QUARANTINE_FOLDER=${CLAMAV_QUARANTINE_FOLDER:-/opt/spacedock/quarantine}
+      - SITE_NAME=${SITE_NAME:-Spacedock.Info}
+      - DOMAIN=${DOMAIN:?Set DOMAIN to the public application domain}
+      - PROTOCOL=${PROTOCOL:-https}
     command: >
       sh -c "spacedock database wait && spacedock database initialize && spacedock database migrate && uwsgi
       --module SpaceDock.app:app
@@ -152,7 +137,10 @@ services:
       redis:
         condition: service_healthy
     deploy:
-      replicas: 3
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
       restart_policy:
         condition: on-failure
         delay: 5s
@@ -161,7 +149,7 @@ services:
       update_config:
         parallelism: 1
         delay: 10s
-        order: start-first
+        order: stop-first
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9998/"]
       interval: 30s
@@ -170,7 +158,7 @@ services:
       start_period: 15s
     labels:
       - traefik.enable=true
-      - traefik.http.routers.backend.rule=Host(`spacedock.example.com`)
+      - traefik.http.routers.backend.rule=Host(`${API_HOST:?Set API_HOST}`)
       - traefik.http.services.backend.loadbalancer.server.port=9998
 
   celery:
@@ -178,15 +166,26 @@ services:
     build:
       context: ./
       target: celery
+      args:
+        ENVIRONMENT: production
     user: spacedock
     environment:
-      - CONNECTION_STRING=${CONNECTION_STRING}
+      - CONNECTION_STRING=${CONNECTION_STRING:?Set CONNECTION_STRING}
+      - REDIS_CONNECTION=${REDIS_CONNECTION:-redis://redis:6379/0}
+      - ENV=production
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_TLS=${SMTP_TLS:-false}
+      - SITE_NAME=${SITE_NAME:-Spacedock.Info}
+      - DOMAIN=${DOMAIN:?Set DOMAIN to the public application domain}
+      - PROTOCOL=${PROTOCOL:-https}
     command: >
       celery
       -A SpaceDock.celery:app
       worker
       --loglevel=INFO
-      -B
     links:
       - redis
     networks:
@@ -206,6 +205,47 @@ services:
         delay: 5s
         order: start-first
 
+  celery-beat:
+    image: spacedock_celery
+    build:
+      context: ./
+      target: celery
+      args:
+        ENVIRONMENT: production
+    user: spacedock
+    environment:
+      - CONNECTION_STRING=${CONNECTION_STRING:?Set CONNECTION_STRING}
+      - REDIS_CONNECTION=${REDIS_CONNECTION:-redis://redis:6379/0}
+      - ENV=production
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_TLS=${SMTP_TLS:-false}
+    command:
+      - celery
+      - -A
+      - SpaceDock.celery:app
+      - beat
+      - --loglevel=INFO
+    links:
+      - redis
+    networks:
+      - spacedock-net
+    depends_on:
+      redis:
+        condition: service_healthy
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+
   frontend:
     image: spacedock_frontend
     build: frontend
@@ -222,7 +262,10 @@ services:
       backend:
         condition: service_healthy
     deploy:
-      replicas: 2
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
       restart_policy:
         condition: on-failure
         delay: 5s
@@ -240,7 +283,7 @@ services:
       start_period: 10s
     labels:
       - traefik.enable=true
-      - traefik.http.routers.frontend.rule=Host(`www.spacedock.example.com`)
+      - traefik.http.routers.frontend.rule=Host(`${WEB_HOST:?Set WEB_HOST}`)
       - traefik.http.services.frontend.loadbalancer.server.port=80
 
 networks:
@@ -249,5 +292,4 @@ networks:
 
 volumes:
   spacedock-db:
-  spacedock-db-replica:
   spacedock-redis:

@@ -17,7 +17,7 @@ services:
   # ==========================================
 
   db:
-    image: postgres:19
+    image: postgres:19  # Keep PostgreSQL 19 for the existing PG19 data volume; upgrade major versions separately.
     environment:
       PGDATA: /var/lib/postgresql/data/pgdata
       POSTGRES_USER: postgres
@@ -46,7 +46,7 @@ services:
   # ==========================================
 
   adminer:
-    image: adminer
+    image: adminer:6.3.1
     environment:
       ADMINER_DEFAULT_SERVER: db
 
@@ -65,7 +65,7 @@ services:
   # ==========================================
 
   redis:
-    image: redis:7.4-alpine
+    image: redis:8.12.1-alpine3.23
 
     command:
       - redis-server
@@ -90,7 +90,7 @@ services:
   # ==========================================
 
   clamav:
-    image: clamav/clamav:latest
+    image: clamav/clamav:1.5.5-debian13-slim
 
     volumes:
       - ./storage:/opt/spacedock/storage
@@ -104,7 +104,7 @@ services:
   # ==========================================
 
   backend:
-    image: spacedock_backend
+    image: spacedock_backend:alpha-dev
 
     build:
       context: ./
@@ -203,7 +203,7 @@ services:
   # ==========================================
 
   celery:
-    image: spacedock_celery
+    image: spacedock_celery:alpha-dev
 
     build:
       context: ./
@@ -246,7 +246,7 @@ services:
   # ==========================================
 
   frontend:
-    image: spacedock_frontend
+    image: spacedock_frontend:alpha-dev
 
     build:
       context: ./frontend

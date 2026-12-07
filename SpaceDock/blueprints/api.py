@@ -30,7 +30,7 @@ from ..objects import GameVersion, Game, Publisher, Mod, Featured, User, ModVers
     ModList, EnabledNotification, ModCategory
 from ..search import search_mods, search_users, typeahead_mods, get_mod_score
 from ..thumbnail import thumb_path_from_background_path
-from ..antivirus import file_contains_malware, quarantine_malware, punish_malware
+from ..antivirus import AntivirusUnavailable, file_contains_malware, quarantine_malware
 from ..purge import purge_download
 
 api = Blueprint('api', __name__)
@@ -204,10 +204,20 @@ def _update_image(old_path: str, base_name: str, base_path: str) -> Optional[str
     except Exception:
         abort(json_response({'error': True,
                               'reason': 'Failed to upload file.'}, 500))
-    if fpath and file_contains_malware(fpath):
+    try:
+        infected = file_contains_malware(fpath)
+    except AntivirusUnavailable:
+        try:
+            os.remove(fpath)
+        except OSError:
+            pass
+        abort(json_response({
+            'error': True,
+            'reason': 'File scanning is unavailable; upload rejected. Please try again later.'
+        }, 503))
+    if infected:
         quarantine_malware(fpath)
-        punish_malware(str(base_name))  # type: ignore
-        return None
+        abort(json_response({'error': True, 'reason': 'Uploaded image contains malware.'}, 400))
     if old_path and old_path != fpath:
         try_remove_file_and_folder(old_path)
     return os.path.join(base_path, filename)
@@ -421,46 +431,65 @@ def game_filters(query: Query,  # type: ignore
     return query
 
 
+def _filter_category(query: Query, category_stub: str) -> Query:  # type: ignore
+    """Apply a category filter; 'all' and '*' are explicit unfiltered values."""
+    if category_stub in ('all', '*'):
+        return query
+    category = ModCategory.query.filter_by(stub=category_stub).first()
+    if category is None:
+        abort(json_response({'error': True, 'reason': 'Category not found.'}, 404))
+    return query.filter(Mod.category_id == category.id)  # type: ignore
+
+
+def _can_view_private_user(user: User) -> bool:
+    return bool(
+        current_user.is_authenticated and
+        (current_user.admin or current_user.id == user.id)
+    )
+
+
 @api.route("/api/game/<game_id>/<category_stub>/browse/all")
 @json_output
 def browse(game_id: int, category_stub: str) -> Dict[str, Any]:
-    """Browse mods in a category with pagination."""
-    per_page = request.args.get('count', 30)
-    sort = request.args.get('sort')
-    sort_order = request.args.get('order')
+    """Browse published mods in a category with bounded pagination."""
+    try:
+        per_page = int(request.args.get('count', '30'))
+    except (TypeError, ValueError):
+        abort(json_response({'error': True, 'reason': 'count must be an integer.'}, 400))
+    if per_page < 1 or per_page > 100:
+        abort(json_response({'error': True, 'reason': 'count must be between 1 and 100.'}, 400))
 
-    query = Mod.query
+    sort = request.args.get('sort', 'new')
+    sort_order = request.args.get('order', 'desc')
+    query = Mod.query.filter(Mod.published.is_(True))
     query = game_filters(query, game_id, None, None)
+    query = _filter_category(query, category_stub)
 
     if sort == 'downloads':
-        query = query.order_by(desc(Mod.download_count))
+        query = query.order_by(asc(Mod.download_count) if sort_order == 'asc' else desc(Mod.download_count))
     elif sort == 'name':
-        query = query.order_by(Mod.name)
+        query = query.order_by(asc(Mod.name) if sort_order == 'asc' else desc(Mod.name))
     else:
-        query = query.order_by(desc(Mod.id))
+        query = query.order_by(asc(Mod.id) if sort_order == 'asc' else desc(Mod.id))
 
-    if sort_order == 'asc':
-        query = query.order_by(asc(Mod.id))
-
-    count = query.count()
-    total_pages = max(math.ceil(count / per_page), 1)
-    mods, page, _ = paginate_query(query)
+    total = query.count()
+    mods, page, total_pages = paginate_query(query, page_size=per_page)
     return {
-        "total": count,
-        "count": per_page,
-        "pages": total_pages,
-        "page": page,
-        "result": serialize_mod_list(mods)
+        'total': total,
+        'count': per_page,
+        'pages': total_pages,
+        'page': page,
+        'result': serialize_mod_list(mods),
     }
 
 
 @api.route("/api/game/<game_id>/<category_stub>/browse/new")
 @json_output
 def browse_new(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]]:
-    """List newest mods in a category."""
-    query = Mod.query.filter(Mod.published == True)
+    """List newest published mods in a category."""
+    query = Mod.query.filter(Mod.published.is_(True))
     query = game_filters(query, game_id, None, None)
-    query = query.order_by(desc(Mod.id))
+    query = _filter_category(query, category_stub).order_by(desc(Mod.id))
     mods, page, total_pages = paginate_query(query)
     return serialize_mod_list(mods)
 
@@ -468,20 +497,26 @@ def browse_new(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]]:
 @api.route("/api/game/<game_id>/<category_stub>/browse/top")
 @json_output
 def browse_top(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]]:
-    """List top rated mods in a category."""
+    """List top published mods in a category."""
     game = Game.query.get(game_id)
-    mods, *_ = get_paginated_mods(ga=game)
+    if game is None:
+        abort(json_response({'error': True, 'reason': 'Game not found.'}, 404))
+    query = Mod.query.filter(Mod.published.is_(True), Mod.game_id == game.id)
+    query = _filter_category(query, category_stub).order_by(desc(Mod.score))
+    mods, page, total_pages = paginate_query(query)
     return serialize_mod_list(mods)
 
 
 @api.route("/api/game/<game_id>/<category_stub>/browse/featured")
 @json_output
 def browse_featured(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]]:
-    """List featured mods in a category."""
-    mods = Featured.query.join(Mod).filter(Mod.game_id == game_id) \
-        .order_by(Featured.priority.desc())
-    featured_mods = [f.mod for f in mods]
-    return serialize_mod_list(featured_mods)
+    """List featured published mods in a category."""
+    query = Featured.query.join(Mod).filter(
+        Mod.game_id == game_id,
+        Mod.published.is_(True),
+    )
+    query = _filter_category(query, category_stub).order_by(Featured.priority.desc())
+    return serialize_mod_list([feature.mod for feature in query])
 
 
 @api.route("/api/game/<game_id>/<category_stub>/search/suggest")
@@ -506,40 +541,42 @@ def search_mod(game_id: int, category_stub: str) -> Iterable[Dict[str, Any]]:
 @api.route("/api/game/<game_id>/<category_stub>/browse/extended")
 @json_output
 def browse_extended(game_id: int, category_stub: str) -> Dict[str, Any]:
-    """Browse mods with extended filters: published status, tags, downloads, date."""
-    published = request.args.get('published')
+    """Browse mods with extended filters. Unpublished results are admin-only."""
+    published = request.args.get('published', 'true')
     min_downloads = request.args.get('min_downloads')
     created_after = request.args.get('created_after')
 
-    query = Mod.query
-    query = game_filters(query, game_id, None, None)
-
-    if published == 'true' or published == '1':
-        query = query.filter(Mod.published == True)
-    elif published == 'false' or published == '0':
-        query = query.filter(Mod.published == False)
+    query = Mod.query.filter(Mod.game_id == game_id)
+    query = _filter_category(query, category_stub)
+    if published in ('false', '0'):
+        if not (current_user.is_authenticated and current_user.admin):
+            abort(json_response({'error': True, 'reason': 'Admin access required.'}, 403))
+        query = query.filter(Mod.published.is_(False))
+    else:
+        query = query.filter(Mod.published.is_(True))
 
     if min_downloads:
         try:
             min_dl = int(min_downloads)
-            query = query.filter(Mod.download_count >= min_dl)
+            if min_dl < 0:
+                raise ValueError
         except ValueError:
-            pass
+            abort(json_response({'error': True, 'reason': 'min_downloads must be a non-negative integer.'}, 400))
+        query = query.filter(Mod.download_count >= min_dl)
 
     if created_after:
         try:
-            from datetime import datetime
             dt = datetime.fromisoformat(created_after)
-            query = query.filter(Mod.created >= dt)
         except ValueError:
-            pass
+            abort(json_response({'error': True, 'reason': 'created_after must be an ISO date/time.'}, 400))
+        query = query.filter(Mod.created >= dt)
 
     query = query.order_by(desc(Mod.id))
     mods, page, total_pages = paginate_query(query)
     return {
         'page': page,
         'pages': total_pages,
-        'mods': serialize_mod_list(mods)
+        'mods': serialize_mod_list(mods),
     }
 
 
@@ -594,14 +631,16 @@ def search_user() -> Iterable[Dict[str, Any]]:
 # =============================================================================
 
 @api.route("/api/user/login", methods=['POST'])
+@api.route("/api/auth/login", methods=['POST'])
 @json_output
 def login() -> Union[Dict[str, Any], Tuple[Dict[str, Any], int]]:
-    username = request.form.get('username')
-    password = request.form.get('password')
+    payload = request.get_json(silent=True) or request.form
+    username = payload.get('username')
+    password = payload.get('password')
     if not username or not password:
         return {'error': True, 'reason': 'Missing credentials.'}, 400
-    user = User.query.filter(User.username == username).first()
-    if user and user.check_password(password):
+    user = User.query.filter(User.username.ilike(username)).first()
+    if user and user.confirmation in (None, '') and user.check_password(password):
         login_user(user)
         return {'error': False}
     return {'error': True, 'reason': 'Invalid credentials.'}, 401
@@ -617,6 +656,8 @@ def user_info_api(username: str) -> Union[Dict[str, Any], Tuple[Dict[str, Any], 
     user = User.query.filter(User.username == username).first()
     if not user:
         abort(json_response({'error': True, 'reason': 'User not found.'}, 404))
+    if not user.public and not _can_view_private_user(user):
+        abort(json_response({'error': True, 'reason': 'User not found.'}, 404))
     info = user_info(user)
     info['id'] = user.id
     return info
@@ -629,14 +670,18 @@ def user_info_api(username: str) -> Union[Dict[str, Any], Tuple[Dict[str, Any], 
 def change_password(username: str) -> Union[Dict[str, Any], Tuple[Dict[str, Any], int]]:
     if current_user.username != username:
         return {'error': True, 'reason': 'Wrong user.'}, 403
-    old_pw = request.form.get('password')
-    new_pw = request.form.get('confirm_password')
+    payload = request.get_json(silent=True) or request.form
+    old_pw = payload.get('old-password') or payload.get('old_password')
+    new_pw = payload.get('new-password') or payload.get('new_password')
+    confirm_pw = payload.get('new-password-confirm') or payload.get('new_password_confirm')
+    if not old_pw or not new_pw or not confirm_pw:
+        return {'error': True, 'reason': 'Provide current password, new password and confirmation.'}, 400
     if not current_user.check_password(old_pw):
-        return {'error': True, 'reason': 'Incorrect password.'}
-    pw_ok, pw_message = check_password_criteria(new_pw, request.form.get('confirm_password'))
+        return {'error': True, 'reason': 'Incorrect password.'}, 400
+    pw_ok, pw_message = check_password_criteria(new_pw, confirm_pw)
     if not pw_ok:
-        return {'error': True, 'reason': pw_message}
-    current_user.password = new_pw
+        return {'error': True, 'reason': pw_message}, 400
+    current_user.set_password(new_pw)
     db.commit()
     send_password_changed(current_user)
     return {'error': False}
@@ -664,11 +709,16 @@ def user_creations(username: str) -> Dict[str, Any]:
     user = User.query.filter(User.username == username).first()
     if not user:
         abort(json_response({'error': True, 'reason': 'User not found.'}, 404))
+    if not user.public and not _can_view_private_user(user):
+        abort(json_response({'error': True, 'reason': 'User not found.'}, 404))
     query = Mod.query.filter(Mod.user_id == user.id)
-    if published == 'true' or published == '1':
-        query = query.filter(Mod.published == True)
-    elif published == 'false' or published == '0':
-        query = query.filter(Mod.published == False)
+    if published in ('false', '0', 'all'):
+        if not _can_view_private_user(user):
+            abort(json_response({'error': True, 'reason': 'Not enough rights.'}, 403))
+        if published in ('false', '0'):
+            query = query.filter(Mod.published.is_(False))
+    else:
+        query = query.filter(Mod.published.is_(True))
     mods, page, total_pages = paginate_query(query.order_by(desc(Mod.id)))
     return {
         'page': page,
@@ -683,6 +733,8 @@ def user_packs(username: str) -> Dict[str, Any]:
     """List all packs created by a user."""
     user = User.query.filter(User.username == username).first()
     if not user:
+        abort(json_response({'error': True, 'reason': 'User not found.'}, 404))
+    if not user.public and not _can_view_private_user(user):
         abort(json_response({'error': True, 'reason': 'User not found.'}, 404))
     query = ModList.query.filter(ModList.user_id == user.id)
     packs, page, total_pages = paginate_query(query.order_by(desc(ModList.id)))
@@ -1041,28 +1093,38 @@ def version_info_api(game_id: int, category_stub: str, mod_id: int, vid: int) ->
         abort(json_response({'error': True, 'reason': 'Version not found.'}, 404))
     return version_info(mod, ver)
 
-@api.route("/api/game/<int:game_id>/<category_stub>/<int:mod_id>/version/<int:vid>")
+@api.route("/api/game/<int:game_id>/<category_stub>/<int:mod_id>/version/<int:vid>", methods=['PUT'])
 @with_session
 @json_output
 @user_required
 def edit_version_new(game_id: int, category_stub: str, mod_id: int, vid: int) -> Tuple[Dict[str, Any], int]:
-    """Edit version (new API structure)."""
+    """Update an existing version (new API structure)."""
     mod = _get_category_mod(category_stub, mod_id)
     _check_mod_editable(mod)
     if mod.game_id != game_id:
         abort(json_response({'error': True, 'reason': 'Mod not found for game.'}, 404))
 
-    friendly_version = request.form.get('friendly_version')
-    gameversion_id = request.form.get('gameversion_id')
+    payload = request.get_json(silent=True) or request.form
+    friendly_version = payload.get('friendly_version')
+    gameversion_id = payload.get('gameversion_id')
     if not friendly_version or not gameversion_id:
         return {'error': True, 'reason': 'Missing version info.'}, 400
+    try:
+        gameversion_id = int(gameversion_id)
+    except (TypeError, ValueError):
+        return {'error': True, 'reason': 'Invalid game version.'}, 400
 
-    ver = ModVersion(mod=mod, friendly_version=friendly_version,
-                     gameversion_id=gameversion_id)
-    db.add(ver)
+    ver = ModVersion.query.filter_by(id=vid, mod_id=mod.id).first()
+    if ver is None:
+        abort(json_response({'error': True, 'reason': 'Version not found.'}, 404))
+    game_version = GameVersion.query.filter_by(id=gameversion_id, game_id=game_id).first()
+    if game_version is None:
+        return {'error': True, 'reason': 'Game version does not belong to this game.'}, 400
+
+    ver.friendly_version = friendly_version
+    ver.gameversion_id = game_version.id
     db.commit()
-
-    return {'version': ver.friendly_version}, 201
+    return {'version': ver.friendly_version}, 200
 
 # =============================================================================
 # New API: AVC Version File
@@ -1205,8 +1267,12 @@ def delete_mod_new(game_id: int, category_stub: str, mod_id: int) -> Tuple[Dict[
     if mod.game_id != game_id:
         abort(json_response({'error': True, 'reason': 'Mod not found for game.'}, 404))
 
+    storage = _cfg('storage')
+    mod_storage_path = os.path.join(storage, mod.base_path()) if storage else None
     db.delete(mod)
     db.commit()
+    if mod_storage_path:
+        rmtree(mod_storage_path, ignore_errors=True)
 
     return {'error': False}, 200
 

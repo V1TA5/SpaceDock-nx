@@ -62,6 +62,8 @@ app.jinja_env.filters['first_paragraphs'] = first_paragraphs
 app.jinja_env.filters['bleach'] = sanitize_text
 app.jinja_env.auto_reload = app.debug
 app.secret_key = _cfg("secret-key")
+if not app.secret_key:
+    raise RuntimeError("SECRET_KEY must be configured before starting SpaceDock")
 app.json_encoder = CustomJSONEncoder  # type: ignore[attr-defined]
 app.session_interface = OnlyLoggedInSessionInterface()
 app.jinja_env.filters['markdown'] = lambda md: Markup(markdown_renderer.convert(md))

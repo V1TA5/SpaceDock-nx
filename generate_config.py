@@ -57,7 +57,7 @@ def generate_config():
     # Web server
     protocol = get_env('PROTOCOL', 'http')
     domain = get_env('DOMAIN', 'localhost:5080')
-    secret_key = get_env('SECRET_KEY', 'hello world')
+    secret_key = get_env('SECRET_KEY', '')
 
     # CDN
     cdn_domain = get_env('CDN_DOMAIN', '')
@@ -74,7 +74,7 @@ def generate_config():
     error_from = get_env('ERROR_FROM', '')
 
     # Database - CONNECTION_STRING passed at runtime, not build time
-    connection_string = get_env('CONNECTION_STRING', 'postgresql://postgres:somewhatsecretpassword@db/spacedock')
+    connection_string = get_env('CONNECTION_STRING', '')
 
     # Redis
     redis_connection = get_env('REDIS_CONNECTION', 'redis://redis:6379/0')

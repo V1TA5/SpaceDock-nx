@@ -141,12 +141,15 @@ Fields:
             return f'{protocol}://{cdn_domain}/{self.backgroundMedia}'
         return url_for('profile.profile_background', username=self.username)
 
+    @property
     def is_authenticated(self) -> bool:
         return True
 
+    @property
     def is_active(self) -> bool:
-        return self.confirmation is None
+        return self.confirmation in (None, '')
 
+    @property
     def is_anonymous(self) -> bool:
         return False
 

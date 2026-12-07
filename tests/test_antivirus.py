@@ -1,18 +1,28 @@
-"""Tests for SpaceDock/antivirus.py."""
+"""Tests for fail-closed ClamAV integration."""
+
+import os
+import tempfile
+
 import pytest
-from SpaceDock.antivirus import file_contains_malware, quarantine_malware
+
+from SpaceDock import antivirus
 
 
-def test_file_contains_malware_missing_daemon():
-    """Test file scan without ClamAV daemon (should not crash)."""
-    result = file_contains_malware("/tmp/test_file.txt")
-    assert isinstance(result, bool)
+def test_scan_raises_when_clamav_unavailable(monkeypatch):
+    def unavailable(*args, **kwargs):
+        raise OSError('ClamAV unavailable')
+
+    monkeypatch.setattr(antivirus.pyclamd, 'ClamdNetworkSocket', unavailable)
+    monkeypatch.setattr(antivirus, 'clam_daemon', None)
+
+    with pytest.raises(antivirus.AntivirusUnavailable):
+        antivirus.file_contains_malware('/tmp/does-not-need-to-exist')
 
 
-def test_quarantine_malware():
-    """Test quarantining malware."""
-    import tempfile, os
-    f = tempfile.NamedTemporaryFile(delete=False)
-    f.close()
-    quarantine_malware(f.name)
-    assert not os.path.exists(f.name)
+def test_quarantine_removes_file_when_no_quarantine_folder(monkeypatch):
+    handle, path = tempfile.mkstemp()
+    os.close(handle)
+    monkeypatch.setattr(antivirus, '_cfg', lambda key: None)
+
+    antivirus.quarantine_malware(path)
+    assert not os.path.exists(path)

@@ -39,7 +39,8 @@ def get_mod_score(mod: Mod) -> int:
         score = score - int(delta / 5)
     if mod.source_link:
         score = score + 10
-    if (mod.created - datetime.now()).days < 30:
+    age_days = (datetime.now() - mod.created).days
+    if 0 <= age_days < 30:
         score = score + 100
     # 5% penalty for each game version newer than the latest compatible (capped at 90%)
     num_incompat = versions_behind(mod)

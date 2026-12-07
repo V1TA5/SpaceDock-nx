@@ -1,3 +1,5 @@
+"""ClamAV integration. Uploads fail closed when scanning is unavailable."""
+
 import os
 from pathlib import Path
 from shutil import move
@@ -10,34 +12,53 @@ from .objects import User
 from .email import send_mod_locked
 from .notification import send_change_notifications
 
-clam_daemon = None
+
+class AntivirusUnavailable(RuntimeError):
+    """Raised when ClamAV cannot complete a file scan."""
+
+
+clam_daemon: Optional[pyclamd.ClamdNetworkSocket] = None
 
 
 def file_contains_malware(where: str) -> bool:
+    """Return True for infected files; raise if a scan cannot be completed."""
     global clam_daemon
     try:
-        if not clam_daemon:
-            clam_daemon = pyclamd.ClamdNetworkSocket(host=_cfg('clamav-host'), port=_cfgi('clamav-port', 3310))
+        if clam_daemon is None:
+            clam_daemon = pyclamd.ClamdNetworkSocket(
+                host=_cfg('clamav-host'),
+                port=_cfgi('clamav-port', 3310),
+            )
         result = clam_daemon.scan_file(where)
         if result:
-            site_logger.error(f'ClamAV says {where} contains malware')
+            site_logger.error('ClamAV detected malware in %s', where)
             return True
+        return False
     except Exception as exc:
-        # No ClamAV daemon found, log it and let the file through
-        site_logger.error(f'Failed to connect to ClamAV, skipping scan of {where}', exc_info=exc)
-    return False
+        clam_daemon = None
+        site_logger.exception('ClamAV scan failed for %s', where)
+        raise AntivirusUnavailable('ClamAV scan could not be completed') from exc
 
 
 def quarantine_malware(path: str) -> None:
-    quarantine_folder = _cfg('clamav-quarantine-path')
+    """Move infected data out of public storage; delete it if quarantine fails."""
+    quarantine_folder = _cfg('clamav-quarantine-folder')
     if quarantine_folder:
-        move(path, Path(quarantine_folder) / Path(path).name)
-    else:
+        destination_dir = Path(quarantine_folder)
+        try:
+            destination_dir.mkdir(parents=True, exist_ok=True)
+            move(path, destination_dir / Path(path).name)
+            return
+        except Exception:
+            site_logger.exception('Unable to quarantine infected file: %s', path)
+    try:
         os.remove(path)
+    except FileNotFoundError:
+        pass
 
 
 def punish_malware(user: User) -> None:
-    # Lock all of this author's mods
+    """Lock all mods belonging to a confirmed malware uploader."""
     for other_mod in user.mods:
         if not other_mod.locked:
             other_mod.locked = True
